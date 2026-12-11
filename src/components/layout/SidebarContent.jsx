@@ -1,0 +1,50 @@
+import { useSelector } from "react-redux";
+import { getVisibleSections } from "../../config/navigation";
+import { selectUser } from "../../store/slices/authSlice";
+import { selectOrderList } from "../../store/slices/ordersSlice";
+import { cn } from "../../utils/cn";
+import { BrandLogo } from "./BrandLogo";
+import { SidebarSection } from "./SidebarSection";
+import { SidebarUser } from "./SidebarUser";
+
+export function SidebarContent({ collapsed = false, onNavigate }) {
+    const user = useSelector(selectUser);
+    const orders = useSelector(selectOrderList);
+
+    // Keep the Orders badge in sync with the live list
+    const sections = getVisibleSections(user, { "/orders": orders.length });
+
+    return (
+        <div className="flex h-full min-h-0 flex-col">
+            <div
+                className={cn(
+                    "flex h-16 shrink-0 items-center border-b border-line-soft",
+                    collapsed ? "justify-center px-2" : "px-4",
+                )}
+            >
+                <BrandLogo compact={collapsed} />
+            </div>
+
+            <nav
+                className={cn(
+                    "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-2",
+                    collapsed ? "px-2" : "px-3",
+                )}
+                aria-label="Dashboard navigation"
+            >
+                {sections.map((section) => (
+                    <SidebarSection
+                        key={section.id}
+                        section={section}
+                        collapsed={collapsed}
+                        onNavigate={onNavigate}
+                    />
+                ))}
+            </nav>
+
+            <div className="shrink-0">
+                <SidebarUser collapsed={collapsed} />
+            </div>
+        </div>
+    );
+}

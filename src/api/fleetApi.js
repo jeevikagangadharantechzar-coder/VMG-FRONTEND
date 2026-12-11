@@ -1,9 +1,9 @@
 import { apiClient } from './client'
 
 export function getVehicles() {
-  return apiClient('/vehicles')
+    return apiClient('/vehicles')
 }
 
 export function getDrivers() {
-  return apiClient('/drivers')
+    return apiClient('/drivers')
 }
