@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { useDispatch } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-    assignOrder,
     cancelOrder,
     completeOrder,
     confirmOrder,
@@ -15,7 +14,6 @@ import {
     toStopPayload,
     updateOrder,
 } from "../../api/bookingsApi";
-import { AssignDriverDialog } from "../../components/orders/review/AssignDriverDialog";
 import { BookingDetailsCard } from "../../components/orders/review/BookingDetailsCard";
 import { CustomerContactCard } from "../../components/orders/review/CustomerContactCard";
 import { JoinTripCard } from "../../components/orders/review/JoinTripCard";
@@ -29,6 +27,7 @@ import { ORDER_STATUS_LABELS } from "../../data/ordersData";
 import { usePermissions } from "../../hooks/usePermissions";
 import { bumpRefreshKey } from "../../store/slices/ordersSlice";
 import {
+    formatCurrency,
     formatDateTime,
     getJoinableTrips,
     getOrderContact,
@@ -73,6 +72,14 @@ function toFormState(order) {
 function parsePrice(value) {
     const number = Number.parseFloat(String(value).replace(/[^\d.]/g, ""));
     return Number.isFinite(number) ? number : undefined;
+}
+
+// Override price is optional: left blank, the quote's default total
+// (the "Trip price" shown on the card) is used as the confirmed price.
+function parsePriceOrDefault(value, fallback) {
+    if (String(value ?? "").trim()) return parsePrice(value);
+    const fallbackNumber = Number(fallback);
+    return Number.isFinite(fallbackNumber) ? fallbackNumber : undefined;
 }
 
 function errorMessage(error, fallback) {
@@ -123,11 +130,15 @@ function buildEditRoutes(order, form, initial) {
     return routes;
 }
 
-const EDITABLE_STATUSES = ["PENDING_REVIEW", "CONFIRMED", "ASSIGNED", "ACCEPTED"];
+// Planner-review edits (details + price) lock once a driver is assigned;
+// cancel stays available until the driver starts. Assigning/reassigning a
+// driver & truck is a Dispatch job, never done from this page — Trips only
+// hands the priced trip over to Dispatch (see goToDispatch below).
+const EDITABLE_STATUSES = ["PENDING_REVIEW", "CONFIRMED"];
 const CONFIRMABLE_STATUSES = EDITABLE_STATUSES;
-const ASSIGNABLE_STATUSES = ["CONFIRMED", "ASSIGNED", "ACCEPTED"];
+const DISPATCH_STATUSES = ["CONFIRMED", "ASSIGNED", "ACCEPTED"];
 const REJECTABLE_STATUSES = ["PENDING_REVIEW", "CONFIRMED"];
-const CANCELLABLE_STATUSES = EDITABLE_STATUSES;
+const CANCELLABLE_STATUSES = ["PENDING_REVIEW", "CONFIRMED", "ASSIGNED", "ACCEPTED"];
 
 function OrderReviewContent({ order: initialOrder }) {
     const dispatch = useDispatch();
@@ -140,7 +151,7 @@ function OrderReviewContent({ order: initialOrder }) {
     const [priceConfirmed, setPriceConfirmed] = useState(Boolean(order.priceConfirmed));
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(null);
-    const [assignOpen, setAssignOpen] = useState(false);
+    const [confirmPriceOpen, setConfirmPriceOpen] = useState(false);
     const [reasonDialog, setReasonDialog] = useState(null); // "reject" | "cancel"
     const [reason, setReason] = useState("");
     const [completeOpen, setCompleteOpen] = useState(false);
@@ -149,14 +160,6 @@ function OrderReviewContent({ order: initialOrder }) {
     const quote = useMemo(() => getOrderQuote(order), [order]);
     const contact = useMemo(() => getOrderContact(order), [order]);
     const timeline = useMemo(() => getOrderTimeline(order), [order]);
-    const contactNotes = useMemo(
-        () =>
-            (order.timeline ?? []).map((event) => ({
-                time: event.at,
-                text: [event.statusLabel, event.note].filter(Boolean).join(" — "),
-            })),
-        [order],
-    );
 
     // Join-trip suggestions come from other open bookings (O1 list).
     useEffect(() => {
@@ -185,9 +188,10 @@ function OrderReviewContent({ order: initialOrder }) {
         (priceConfirmed !== Boolean(order.priceConfirmed) ? 1 : 0);
 
     const apiStatus = order.apiStatus;
-    const canEdit = can("bookings.update") && EDITABLE_STATUSES.includes(apiStatus);
+    const isReviewStage = EDITABLE_STATUSES.includes(apiStatus);
+    const canEdit = can("bookings.update") && isReviewStage;
     const canConfirm = can("trips.convert") && CONFIRMABLE_STATUSES.includes(apiStatus);
-    const canAssign = can("trips.assign") && ASSIGNABLE_STATUSES.includes(apiStatus);
+    const canGoToDispatch = can("trips.assign") && DISPATCH_STATUSES.includes(apiStatus);
     const canReject = can("bookings.update") && REJECTABLE_STATUSES.includes(apiStatus);
     const canCancel = can("bookings.update") && CANCELLABLE_STATUSES.includes(apiStatus);
     const canComplete = can("pods.verify") && apiStatus === "DELIVERED";
@@ -248,12 +252,40 @@ function OrderReviewContent({ order: initialOrder }) {
         }
     };
 
+    // The price can only be confirmed once the customer has agreed to it:
+    // validate first, then ask for a final confirmation before calling O5.
+    // Confirming moves the trip to Priced (CONFIRMED) and hands it to
+    // Dispatch — the driver is assigned there, only after the customer says OK.
+    const openConfirmPrice = () => {
+        if (!validate()) return;
+        const price = parsePriceOrDefault(form.price, quote.total);
+        if (!Number.isFinite(price) || price < 0) {
+            setError("Enter a valid trip price, or leave it empty to use the default total.");
+            return;
+        }
+        if (canEdit && detailDirtyCount > 0) {
+            const tonnage = Number.parseFloat(form.weight);
+            if (!Number.isFinite(tonnage) || tonnage <= 0) {
+                setError("Estimated tonnage must be more than 0.");
+                return;
+            }
+        }
+        if (!priceConfirmed) {
+            setError(
+                "Call the customer first, then tick 'Price confirmed with customer' once they agree to this price.",
+            );
+            return;
+        }
+        setError("");
+        setConfirmPriceOpen(true);
+    };
+
     // O5: confirm price + trip type (saving detail edits first when dirty).
     const confirmPrice = async () => {
         if (!validate()) return;
-        const price = parsePrice(form.price);
-        if (price === undefined || price < 0) {
-            setError("Enter the trip price before confirming.");
+        const price = parsePriceOrDefault(form.price, quote.total);
+        if (!Number.isFinite(price) || price < 0) {
+            setError("Enter a valid trip price, or leave it empty to use the default total.");
             return;
         }
         setBusy("confirm");
@@ -282,28 +314,23 @@ function OrderReviewContent({ order: initialOrder }) {
                 price,
                 plannerNote: form.notes,
             });
-            applyResult(result, `Price confirmed — ${order.id} is priced and ready to assign.`);
+            applyResult(
+                result,
+                apiStatus === "PENDING_REVIEW"
+                    ? `Price confirmed — ${order.id} is priced. You can now assign a driver in Dispatch.`
+                    : `Price updated for ${order.id}.`,
+            );
         } catch (confirmError) {
             setError(errorMessage(confirmError, "Could not confirm the price."));
         } finally {
+            setConfirmPriceOpen(false);
             setBusy(null);
         }
     };
 
-    // O6: assign driver & truck.
-    const handleAssign = async ({ driverId, truckNo }) => {
-        setBusy("assign");
-        try {
-            const result = await assignOrder(order.bookingId, { driverId, truckNo });
-            setAssignOpen(false);
-            applyResult(result, `Assigned to ${result.driver?.name ?? "driver"} · ${result.truckNo}.`);
-        } catch (assignError) {
-            setAssignOpen(false);
-            setError(errorMessage(assignError, "Could not assign the driver."));
-        } finally {
-            setBusy(null);
-        }
-    };
+    // Assignment (O6) lives in Dispatch — Trips only hands the priced trip
+    // over. Dispatch reads ?bookingId= and opens that trip's drawer.
+    const goToDispatch = () => navigate(`/dispatch?bookingId=${order.bookingId}`);
 
     // O7 reject / O8 cancel — both need a reason (min 3 chars server-side).
     const submitReason = async () => {
@@ -323,11 +350,11 @@ function OrderReviewContent({ order: initialOrder }) {
             setReason("");
             applyResult(
                 result,
-                kind === "reject" ? "Order rejected." : "Order cancelled.",
+                kind === "reject" ? "Trip rejected." : "Trip cancelled.",
             );
             if (kind === "reject") navigate("/orders");
         } catch (reasonError) {
-            setError(errorMessage(reasonError, "Could not update the order."));
+            setError(errorMessage(reasonError, "Could not update the trip."));
         } finally {
             setBusy(null);
         }
@@ -364,7 +391,7 @@ function OrderReviewContent({ order: initialOrder }) {
                     className="mb-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-muted no-underline transition-colors hover:text-primary"
                 >
                     <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
-                    Orders
+                    Trips
                 </Link>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -411,7 +438,7 @@ function OrderReviewContent({ order: initialOrder }) {
                                 }}
                                 disabled={actionBusy}
                             >
-                                Reject order
+                                Reject trip
                             </Button>
                         )}
                         {canCancel && !canReject && (
@@ -425,7 +452,7 @@ function OrderReviewContent({ order: initialOrder }) {
                                 }}
                                 disabled={actionBusy}
                             >
-                                Cancel order
+                                Cancel trip
                             </Button>
                         )}
                         {canComplete && (
@@ -452,22 +479,23 @@ function OrderReviewContent({ order: initialOrder }) {
                         {canConfirm && (
                             <Button
                                 size="sm"
-                                onClick={confirmPrice}
+                                onClick={openConfirmPrice}
                                 loading={busy === "confirm"}
                                 disabled={actionBusy}
                             >
-                                Confirm price
+                                {apiStatus === "CONFIRMED" ? "Update price" : "Confirm price"}
                                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
                             </Button>
                         )}
-                        {canAssign && (
+                        {canGoToDispatch && (
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                onClick={() => setAssignOpen(true)}
+                                onClick={goToDispatch}
                                 disabled={actionBusy}
                             >
-                                Assign driver
+                                {order.driver ? "Reassign in Dispatch" : "Assign in Dispatch"}
+                                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.4} />
                             </Button>
                         )}
                     </div>
@@ -487,8 +515,9 @@ function OrderReviewContent({ order: initialOrder }) {
                         onChange={updateField}
                         dirtyCount={dirtyCount}
                         customerReadOnly
+                        readOnly={!isReviewStage}
                     />
-                    <CustomerContactCard contact={contact} notes={contactNotes} />
+                    <CustomerContactCard contact={contact} />
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-4">
@@ -501,6 +530,7 @@ function OrderReviewContent({ order: initialOrder }) {
                         onPriceChange={(value) => updateField("price", value)}
                         priceConfirmed={priceConfirmed}
                         onToggleConfirmed={setPriceConfirmed}
+                        readOnly={!isReviewStage}
                     />
                     <JoinTripCard
                         order={order}
@@ -512,15 +542,48 @@ function OrderReviewContent({ order: initialOrder }) {
                 </div>
             </div>
 
-            <AssignDriverDialog
-                open={assignOpen}
-                order={order}
-                loading={busy === "assign"}
+            <ConfirmDialog
+                open={confirmPriceOpen}
                 onClose={() => {
-                    if (busy !== "assign") setAssignOpen(false);
+                    if (!actionBusy) setConfirmPriceOpen(false);
                 }}
-                onAssign={handleAssign}
-            />
+                onConfirm={confirmPrice}
+                title={
+                    apiStatus === "CONFIRMED"
+                        ? "Update confirmed price?"
+                        : "Confirm price with customer?"
+                }
+                description="Only confirm after the customer has agreed to this price."
+                confirmLabel={
+                    apiStatus === "CONFIRMED" ? "Update price" : "Yes, customer agreed"
+                }
+                cancelLabel="Not yet"
+                tone="primary"
+                loading={busy === "confirm"}
+            >
+                <p className="m-0">
+                    Has <strong>{order.customer}</strong> agreed to{" "}
+                    <strong>
+                        {formatCurrency(parsePriceOrDefault(form.price, quote.total))}
+                    </strong>{" "}
+                    for this{" "}
+                    {form.tripType} trip?
+                </p>
+                <p className="m-0 mt-2">
+                    {apiStatus === "CONFIRMED" ? (
+                        <>
+                            Updating will change the price on this trip.
+                        </>
+                    ) : (
+                        <>
+                            Confirming will mark this trip as <strong>Priced</strong> and
+                            send it to <strong>Dispatch</strong>, where a driver &amp;
+                            truck are assigned. The driver will not be assigned yet —
+                            that is the next step, on the Dispatch page.
+                        </>
+                    )}
+                </p>
+            </ConfirmDialog>
 
             <ConfirmDialog
                 open={reasonDialog !== null}
@@ -531,13 +594,13 @@ function OrderReviewContent({ order: initialOrder }) {
                     }
                 }}
                 onConfirm={submitReason}
-                title={reasonDialog === "reject" ? "Reject this order?" : "Cancel this order?"}
+                title={reasonDialog === "reject" ? "Reject this trip?" : "Cancel this trip?"}
                 description={
                     reasonDialog === "reject"
                         ? "The customer sees this reason. The booking leaves the planner queue (REJECTED)."
                         : "The booking is cancelled and the customer is notified."
                 }
-                confirmLabel={reasonDialog === "reject" ? "Reject order" : "Cancel order"}
+                confirmLabel={reasonDialog === "reject" ? "Reject trip" : "Cancel trip"}
                 loading={actionBusy}
             >
                 <div className="flex w-full flex-col gap-1.5">
@@ -598,8 +661,8 @@ export function OrderReviewPage() {
                         order: null,
                         error:
                             fetchError?.status === 404
-                                ? "This order could not be found. It may have been removed."
-                                : errorMessage(fetchError, "Could not load this order."),
+                                ? "This trip could not be found. It may have been removed."
+                                : errorMessage(fetchError, "Could not load this trip."),
                     });
                 }
             });
@@ -619,7 +682,7 @@ export function OrderReviewPage() {
                     className="h-6 w-6 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
                     aria-hidden="true"
                 />
-                <p className="m-0 text-[13px] text-ink-muted">Loading order…</p>
+                <p className="m-0 text-[13px] text-ink-muted">Loading trip…</p>
             </div>
         );
     }
@@ -627,12 +690,12 @@ export function OrderReviewPage() {
     if (!order) {
         return (
             <div className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-                <h1 className="m-0 text-[22px] font-bold text-ink">Order not found</h1>
+                <h1 className="m-0 text-[22px] font-bold text-ink">Trip not found</h1>
                 <p className="m-0 mt-1.5 text-[13px] text-ink-muted">
-                    {loadError || "Go back to the orders list to pick another one."}
+                    {loadError || "Go back to the trips list to pick another one."}
                 </p>
                 <Button to="/orders" className="mt-4">
-                    Back to orders
+                    Back to trips
                 </Button>
             </div>
         );

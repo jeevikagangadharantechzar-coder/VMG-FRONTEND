@@ -8,7 +8,7 @@ const CONTENT = {
         title: "Trip history",
         description:
             "Trips booked and completed for this customer will be listed here.",
-        action: { label: "View orders", to: "/orders" },
+        action: { label: "View trips", to: "/orders" },
     },
     invoices: {
         icon: ReceiptText,

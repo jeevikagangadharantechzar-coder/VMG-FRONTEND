@@ -14,9 +14,10 @@ export async function listUsers({
     search,
     roleId,
     status,
+    availability,
 } = {}) {
     const response = await apiClient(
-        `/users${toQuery({ page, limit, search, roleId, status })}`,
+        `/users${toQuery({ page, limit, search, roleId, status, availability })}`,
     );
     return { items: response?.data ?? [], meta: response?.meta ?? null };
 }

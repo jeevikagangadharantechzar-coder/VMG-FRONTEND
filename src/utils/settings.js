@@ -109,7 +109,7 @@ export function calculateSalaryPreview(
 export const NOTIFICATION_EVENTS = [
   {
     key: "newOrder",
-    label: "New order received",
+    label: "New trip received",
     description: "A booking is submitted from the app or keyed in by a planner.",
   },
   {

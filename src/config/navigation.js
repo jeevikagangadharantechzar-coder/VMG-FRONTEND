@@ -35,12 +35,12 @@ export const NAV_SECTIONS = [
         items: [
             {
                 to: "/orders",
-                label: "Orders",
+                label: "Trips",
                 icon: ClipboardList,
                 permission: "bookings.view",
                 badge: 15,
                 description:
-                    "Bookings requests from the customer app and orders keyed in by planners.",
+                    "Bookings requests from the customer app and trips keyed in by planners.",
             },
             {
                 to: "/dispatch",
@@ -131,7 +131,7 @@ export const NAV_SECTIONS = [
                 to: "/trucks",
                 label: "Trucks",
                 icon: Truck,
-                permission: "vehicles.view",
+                permission: "trucks.view",
                 description: "Manage trucks, maintenance and documents.",
             },
         ],

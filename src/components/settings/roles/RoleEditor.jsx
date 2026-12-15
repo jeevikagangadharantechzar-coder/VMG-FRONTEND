@@ -226,7 +226,7 @@ export function RoleEditor({
         detail?.permissionsCount ?? role.permissionsCount ?? 0;
 
     return (
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -266,7 +266,7 @@ export function RoleEditor({
                             <LoadingBlock label="Loading roleâ€¦" />
                         ) : (
                             <>
-                                <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="grid gap-3 sm:grid-cols-2">
                                     <TextField
                                         id="role-detail-name"
                                         label="Role name"
@@ -291,7 +291,7 @@ export function RoleEditor({
                                         </label>
                                         <textarea
                                             id="role-detail-description"
-                                            rows={2}
+                                            rows={1}
                                             value={form.description}
                                             onChange={(event) =>
                                                 update("description", event.target.value)
@@ -303,7 +303,7 @@ export function RoleEditor({
                                     </div>
                                 </div>
 
-                                <div className="mt-4 flex items-start justify-between gap-4 rounded-lg border border-line-soft bg-surface-subtle px-3.5 py-3">
+                                <div className="mt-3 flex items-center justify-between gap-4 rounded-lg border border-line-soft bg-surface-subtle px-3 py-2.5">
                                     <div className="min-w-0">
                                         <p className="m-0 text-[13px] font-semibold text-ink">
                                             Role is active
@@ -323,7 +323,7 @@ export function RoleEditor({
                                     />
                                 </div>
 
-                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3.5">
+                                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-3">
                                     <div>
                                         {canDelete && !isSystem ? (
                                             <Button
@@ -403,7 +403,7 @@ export function RoleEditor({
                                     onClear={clearAll}
                                     disabled={!canUpdate}
                                 />
-                                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-5 py-3">
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-2.5">
                                     <p className="m-0 text-[13px] text-ink-muted">
                                         {permissionsDirty
                                             ? "Permission changes are not saved yet."

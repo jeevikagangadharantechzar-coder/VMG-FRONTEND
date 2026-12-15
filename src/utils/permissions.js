@@ -12,7 +12,7 @@ export const MODULE_LABELS = {
     payments: "Payments",
     salaries: "Salaries",
     tickets: "Tickets",
-    vehicles: "Vehicles",
+    trucks: "Trucks",
     drivers: "Drivers",
     reports: "Reports",
 };

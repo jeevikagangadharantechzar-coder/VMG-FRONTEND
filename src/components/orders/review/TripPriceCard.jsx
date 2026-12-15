@@ -25,13 +25,18 @@ export function TripPriceCard({
     onPriceChange,
     priceConfirmed,
     onToggleConfirmed,
+    readOnly = false,
 }) {
+    // Quote is the source of truth for the count so the "n × rate" note and
+    // the manpower total can never disagree (e.g. 0 workers showing RM 80).
+    const workerCount = quote.men ?? men ?? 0;
+
     return (
         <Card className="overflow-hidden">
             <div className="border-b border-line-soft px-4 py-4">
                 <h2 className="m-0 font-semibold text-ink">Trip price</h2>
                 <p className="m-0 mt-0.5 text-[13px] text-ink-muted">
-                    Update the price for this trip.
+                    {readOnly ? "Price confirmed for this trip." : "Update the price for this trip."}
                 </p>
             </div>
 
@@ -44,7 +49,7 @@ export function TripPriceCard({
                 <PriceRow label="Distance" value={`${quote.distanceKm} km`} />
                 <PriceRow
                     label="Manpower"
-                    note={`${men} × ${formatCurrency(quote.manpowerRate)}`}
+                    note={`${workerCount} × ${formatCurrency(quote.manpowerRate)}`}
                     value={formatCurrency(quote.manpowerTotal)}
                 />
                 <PriceRow label="Toll estimate" value={formatCurrency(quote.tollEstimate)} />
@@ -68,8 +73,11 @@ export function TripPriceCard({
                     id="review-price"
                     label="Override price (RM)"
                     inputMode="decimal"
+                    placeholder="Leave empty for default total"
+                    hint={`Optional — leave empty to use the default total of ${formatCurrency(quote.total)}.`}
                     value={price}
                     onChange={(event) => onPriceChange(event.target.value)}
+                    readOnly={readOnly}
                 />
                 <p className="m-0 text-[13px] leading-4 text-ink-muted">
                     Billed monthly · 60 days credit, per customer profile.
@@ -79,6 +87,7 @@ export function TripPriceCard({
                     label="Price confirmed with customer"
                     checked={priceConfirmed}
                     onChange={(event) => onToggleConfirmed(event.target.checked)}
+                    disabled={readOnly}
                 />
             </div>
         </Card>

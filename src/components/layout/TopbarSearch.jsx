@@ -44,7 +44,7 @@ export function TopbarSearch({ value, onChange, onSubmit }) {
                 type="search"
                 value={currentValue}
                 onChange={handleChange}
-                placeholder="Search trips, orders, customers, invoices"
+                placeholder="Search trips, customers, invoices"
                 aria-label="Search"
                 className="h-9 w-full rounded-control border border-line-soft bg-surface-subtle pr-14 pl-9 text-[12.5px] text-ink placeholder:text-ink-muted focus:border-primary focus:bg-surface focus:ring-2 focus:ring-primary/15 focus:outline-none"
             />

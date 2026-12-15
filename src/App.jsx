@@ -17,6 +17,9 @@ import { CustomersPage } from "./pages/customers/CustomersPage";
 import { CustomerApprovalPage } from "./pages/customers/CustomerApprovalPage";
 import { CustomerDetailPage } from "./pages/customers/CustomerDetailPage";
 import { DriversPage } from "./pages/drivers/DriversPage";
+import { DriverDetailPage } from "./pages/drivers/DriverDetailPage";
+import { TrucksPage } from "./pages/trucks/TrucksPage";
+import { TruckDetailPage } from "./pages/trucks/TruckDetailPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { RolesPermissionsPage } from "./pages/settings/RolesPermissionsPage";
 import { ChangePasswordPage } from "./pages/auth/ChangePasswordPage";
@@ -179,6 +182,27 @@ export function AppRoutes() {
                 }
                 />
 
+                <Route path="/drivers/:driverId" element={
+                    <PermissionRoute permission="users.view">
+                        <DriverDetailPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/trucks" element={
+                    <PermissionRoute permission="trucks.view">
+                        <TrucksPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/trucks/:truckId" element={
+                    <PermissionRoute permission="trucks.view">
+                        <TruckDetailPage />
+                    </PermissionRoute>
+                }
+                />
+
                 {NAV_ITEMS.filter(
                     (item) =>
                         ![
@@ -189,6 +213,7 @@ export function AppRoutes() {
                             "/settings/roles",
                             "/customers",
                             "/drivers",
+                            "/trucks",
                         ].includes(item.to),
                 ).map((item) => (
                     <Route

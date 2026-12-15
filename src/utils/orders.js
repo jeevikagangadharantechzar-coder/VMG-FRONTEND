@@ -151,7 +151,10 @@ export function toDateTimeLocal(isoString) {
 
 export function getOrderQuote(order) {
     const weight = Number.parseFloat(order.weight) || 0;
-    const men = Number(order.men) || 1;
+    // 0 workers is valid (no manpower charge) — `Number(order.men) || 1`
+    // would turn 0 into 1 and add a phantom RM 80 to the total.
+    const parsedMen = Number(order.men);
+    const men = Number.isFinite(parsedMen) && parsedMen > 0 ? parsedMen : 0;
     const baseRate = order.quote?.baseRate ?? Math.round((weight * 118) / 10) * 10;
     const manpowerRate = order.quote?.manpowerRate ?? 80;
     const tollEstimate = order.quote?.tollEstimate ?? 90;
@@ -162,6 +165,7 @@ export function getOrderQuote(order) {
     return {
         distanceKm: order.distanceKm ?? Math.round(weight * 22.33),
         baseRate,
+        men,
         manpowerRate,
         manpowerTotal: men * manpowerRate,
         tollEstimate,
@@ -201,7 +205,7 @@ export function getOrderTimeline(order) {
     return [
         {
             id: "received",
-            label: "Order received",
+            label: "Trip received",
             detail: `${formatDateTime(order.createdAt ?? order.pickupAt)} · ${order.source === "App" ? "customer app" : "planner desk"}`,
             done: true,
         },
@@ -214,7 +218,7 @@ export function getOrderTimeline(order) {
         {
             id: "assigned",
             label: "Assign driver & truck",
-            detail: isAssigned ? "Driver and truck assigned" : "Next step",
+            detail: isAssigned ? "Driver and truck assigned" : "Next step in Dispatch",
             done: isAssigned,
             current: !isAssigned,
         },
@@ -384,9 +388,9 @@ function escapeCsv(value) {
 }
 
 // Download the current order view as a CSV file.
-export function downloadOrdersCsv(orders, filename = "vmg-orders.csv") {
+export function downloadOrdersCsv(orders, filename = "vmg-trips.csv") {
     const header = [
-        "Order",
+        "Trip",
         "Customer",
         "Pickup",
         "From",

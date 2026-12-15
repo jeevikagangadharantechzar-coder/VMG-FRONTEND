@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
     ORDER_SOURCE_LABELS,
@@ -16,26 +15,6 @@ import {
 import { DataTable } from "../ui/DataTable";
 import { StatusBadge } from "../ui/StatusBadge";
 
-function SelectionCheckbox({ checked, indeterminate = false, onChange, label }) {
-    const inputRef = useRef(null);
-
-    useEffect(() => {
-        if (inputRef.current) inputRef.current.indeterminate = indeterminate;
-    }, [indeterminate]);
-
-    return (
-        <input
-            ref={inputRef}
-            type="checkbox"
-            checked={checked}
-            onChange={onChange}
-            onClick={(event) => event.stopPropagation()}
-            aria-label={label}
-            className="h-3.5 w-3.5 cursor-pointer rounded border-line accent-primary focus:ring-2 focus:ring-primary/25 focus:ring-offset-1"
-        />
-    );
-}
-
 // Route param is the backend booking id (bookingId), not the display code
 // (TRP-…), matching the Review button's navigation in OrdersPage.
 function orderPath(order) {
@@ -44,53 +23,24 @@ function orderPath(order) {
 }
 
 /**
- * Orders table built on the shared DataTable. Filtering, selection and
- * pagination state are owned by the page/Redux slice.
+ * Orders table built on the shared DataTable. Filtering and pagination
+ * state are owned by the page/Redux slice. There is deliberately no
+ * row-selection checkbox column: no bulk action consumes a selection
+ * (Export covers the current page), so it only added a dead control.
+ * Re-add it together with a real bulk action if one is ever built.
  */
-export function OrdersTable({
-    orders,
-    selectedIds,
-    onToggleRow,
-    onToggleAll,
-    onReview,
-    onReset,
-}) {
-    const allSelected =
-        orders.length > 0 && orders.every((order) => selectedIds.includes(order.id));
-    const someSelected =
-        !allSelected && orders.some((order) => selectedIds.includes(order.id));
-
+export function OrdersTable({ orders, onReview, onReset }) {
     const columns = [
         {
-            key: "select",
-            header: (
-                <SelectionCheckbox
-                    checked={allSelected}
-                    indeterminate={someSelected}
-                    onChange={onToggleAll}
-                    label="Select all orders on this page"
-                />
-            ),
-            headerClassName: "w-10",
-            className: "w-10",
-            render: (order) => (
-                <SelectionCheckbox
-                    checked={selectedIds.includes(order.id)}
-                    onChange={() => onToggleRow(order.id)}
-                    label={`Select ${order.id}`}
-                />
-            ),
-        },
-        {
             key: "id",
-            header: "Order",
+            header: "Trip",
             className: "whitespace-nowrap font-semibold text-ink",
             render: (order) => {
                 const path = orderPath(order);
                 return path ? (
                     <Link
                         to={path}
-                        aria-label={`View order ${order.id}`}
+                        aria-label={`View trip ${order.id}`}
                         onClick={(event) => event.stopPropagation()}
                         className="text-ink no-underline transition-colors hover:text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                     >
@@ -207,12 +157,7 @@ export function OrdersTable({
             cellClassName="px-3 py-3.5 text-[15px]"
             headCellClassName="px-3 py-2.5 text-[11px] font-bold tracking-[0.06em] text-ink-muted uppercase"
             headerRowClassName="bg-surface-subtle"
-            rowClassName={(order) =>
-                selectedIds.includes(order.id)
-                    ? "bg-primary-soft/60 hover:bg-primary-soft/70"
-                    : "hover:bg-surface-subtle"
-            }
-            emptyTitle="No orders match these filters"
+            emptyTitle="No trips match these filters"
             emptyDescription="Try a different status tab, date range or search term."
             emptyAction={
                 <button

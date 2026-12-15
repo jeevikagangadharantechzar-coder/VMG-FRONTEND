@@ -25,8 +25,6 @@ import {
     setPage,
     setPageSize,
     setSearch,
-    setSelectedIds,
-    toggleRowSelection,
 } from "../../store/slices/ordersSlice";
 import { downloadOrdersCsv, getOrderTabCounts } from "../../utils/orders";
 
@@ -46,7 +44,6 @@ export function OrdersPage() {
         activeTab,
         search,
         filters,
-        selectedIds,
         page,
         pageSize,
         refreshKey,
@@ -123,31 +120,17 @@ export function OrdersPage() {
     const startIndex = total === 0 ? 0 : (currentPage - 1) * limit + 1;
     const endIndex = Math.min(currentPage * limit, total);
 
-    const allVisibleSelected =
-        visibleOrders.length > 0 &&
-        visibleOrders.every((order) => selectedIds.includes(order.id));
-
     const canReset =
         Boolean(search) || filters.pickupDate !== "all" || filters.customer !== "all";
 
     const activeTabLabel =
-        ORDER_TABS.find((tab) => tab.id === activeTab)?.label.toLowerCase() ?? "orders";
-
-    const handleToggleAll = () => {
-        const visibleIds = visibleOrders.map((order) => order.id);
-
-        if (allVisibleSelected) {
-            dispatch(setSelectedIds(selectedIds.filter((id) => !visibleIds.includes(id))));
-        } else {
-            dispatch(setSelectedIds([...new Set([...selectedIds, ...visibleIds])]));
-        }
-    };
+        ORDER_TABS.find((tab) => tab.id === activeTab)?.label.toLowerCase() ?? "trips";
 
     // Export covers the current server page (the API pages results).
     const handleExport = () => {
         downloadOrdersCsv(
             visibleOrders,
-            `vmg-orders-${activeTab === "all" ? "all" : activeTab}.csv`,
+            `vmg-trips-${activeTab === "all" ? "all" : activeTab}.csv`,
         );
     };
 
@@ -164,8 +147,8 @@ export function OrdersPage() {
         <div>
             <PageHeader
                 eyebrow="Operations"
-                title="Orders"
-                description="Bookings requests from the customer app and orders keyed in by planners."
+                title="Trips"
+                description="Bookings requests from the customer app and trips keyed in by planners."
                 actions={
                     <>
                         <Button variant="secondary" size="sm" onClick={handleExport}>
@@ -175,7 +158,7 @@ export function OrdersPage() {
                         {canCreateOrder && (
                             <Button size="sm" onClick={() => setNewOrderOpen(true)}>
                                 <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
-                                New order
+                                New trip
                             </Button>
                         )}
                     </>
@@ -208,9 +191,6 @@ export function OrdersPage() {
                 <Card className="overflow-hidden">
                     <OrdersTable
                         orders={visibleOrders}
-                        selectedIds={selectedIds}
-                        onToggleRow={(id) => dispatch(toggleRowSelection(id))}
-                        onToggleAll={handleToggleAll}
                         onReview={(order) => navigate(`/orders/${order.bookingId ?? order.id}`)}
                         onReset={handleReset}
                     />
@@ -218,15 +198,10 @@ export function OrdersPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3">
                         <p className="m-0 text-[11.5px] text-ink-muted" aria-live="polite">
                             {loading
-                                ? "Loading orders…"
+                                ? "Loading trips…"
                                 : total === 0
-                                  ? `No ${activeTabLabel} orders`
-                                  : `Showing ${startIndex}–${endIndex} of ${total} ${activeTabLabel} orders`}
-                            {selectedIds.length > 0 && (
-                                <span className="ml-2 font-semibold text-primary">
-                                    {selectedIds.length} selected
-                                </span>
-                            )}
+                                  ? `No ${activeTabLabel} trips`
+                                  : `Showing ${startIndex}–${endIndex} of ${total} ${activeTabLabel} trips`}
                         </p>
 
                         <Pagination

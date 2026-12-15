@@ -278,6 +278,7 @@ export const DISPATCH_TRUCKS = [
 ];
 
 export const DISPATCH_STATUS = {
+    unassigned: { label: "Needs assignment", tone: "primary" },
     awaiting: { label: "Awaiting driver", tone: "neutral" },
     confirmed: { label: "Confirmed", tone: "success" },
     rejected: { label: "Rejected", tone: "danger" },

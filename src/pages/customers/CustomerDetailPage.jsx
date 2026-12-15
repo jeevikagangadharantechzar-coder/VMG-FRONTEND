@@ -326,7 +326,7 @@ export function CustomerDetailPage() {
                         )}
                         <Button size="sm" to={`/orders?new=1&customerId=${customerId}`}>
                             <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
-                            New order
+                            New trip
                         </Button>
                     </div>
                 </div>

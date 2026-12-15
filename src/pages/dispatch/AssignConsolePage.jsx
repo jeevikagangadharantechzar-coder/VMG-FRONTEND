@@ -97,7 +97,7 @@ export function AssignConsolePage() {
                     to="/orders"
                     className="font-medium text-ink-muted no-underline transition-colors hover:text-primary"
                 >
-                    Orders
+                    Trips
                 </Link>
                 <span aria-hidden="true">/</span>
                 <Link
@@ -171,7 +171,7 @@ export function AssignConsolePage() {
 
                         {pairs.length === 0 ? (
                             <p className="m-0 px-4 py-8 text-center text-[12px] text-ink-muted">
-                                Add a priced order to start this console.
+                                Add a priced trip to start this console.
                             </p>
                         ) : (
                             <ul className="m-0 list-none p-0">
@@ -222,7 +222,7 @@ export function AssignConsolePage() {
                             className="flex w-full items-center justify-center gap-1.5 border-t border-line-soft py-3 text-[11.5px] font-semibold text-primary transition-colors hover:bg-primary-soft/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                         >
                             <Plus className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
-                            Add pickup &amp; drop-off pair from priced orders
+                            Add pickup &amp; drop-off pair from priced trips
                         </button>
                     </Card>
                 </div>

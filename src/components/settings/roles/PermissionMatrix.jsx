@@ -2,6 +2,7 @@ import {
     BarChart3,
     Building2,
     Calculator,
+    ChevronDown,
     ClipboardCheck,
     ClipboardList,
     KeyRound,
@@ -17,7 +18,7 @@ import {
     UserRound,
     Wallet,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     actionLabel,
     moduleLabel,
@@ -41,7 +42,7 @@ const MODULE_ICONS = {
     payments: Wallet,
     salaries: Calculator,
     tickets: Ticket,
-    vehicles: Truck,
+    trucks: Truck,
     drivers: UserRound,
     reports: BarChart3,
 };
@@ -52,54 +53,86 @@ function ModuleBlock({
     onToggle,
     onToggleModule,
     disabled,
+    open,
+    onToggleOpen,
 }) {
     const Icon = MODULE_ICONS[group.module] ?? KeyRound;
     const permissions = sortPermissions(group.permissions);
-    const selectedCount = permissions.filter((permission) =>
+    const selectedPermissions = permissions.filter((permission) =>
         selectedKeys.has(permission.key),
-    ).length;
+    );
+    const selectedCount = selectedPermissions.length;
     const allSelected = selectedCount === permissions.length;
+    const selectedLabels = selectedPermissions
+        .map((permission) => actionLabel(permission.action))
+        .join(" · ");
 
     return (
-        <div className="rounded-xl border border-line-soft">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-surface-subtle px-3.5 py-2.5">
-                <div className="flex min-w-0 items-center gap-2">
+        <div className="overflow-hidden rounded-lg border border-line-soft bg-surface">
+            <div
+                className={`flex items-center justify-between gap-2 bg-surface-subtle px-3 py-2 ${
+                    open || selectedCount > 0 ? "border-b border-line-soft" : ""
+                }`}
+            >
+                <button
+                    type="button"
+                    onClick={onToggleOpen}
+                    aria-expanded={open}
+                    title={open ? "Collapse module" : "Expand module"}
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                >
                     <span
                         className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-surface text-primary"
                         aria-hidden="true"
                     >
                         <Icon className="h-3.5 w-3.5" strokeWidth={2} />
                     </span>
-                    <span className="text-[13px] font-semibold text-ink">
+                    <span className="truncate text-[13px] font-semibold text-ink">
                         {moduleLabel(group.module)}
                     </span>
-                    <span className="rounded-full bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-muted">
+                    <span className="shrink-0 rounded-full bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink-muted">
                         {selectedCount}/{permissions.length}
                     </span>
-                </div>
+                    <ChevronDown
+                        className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform ${
+                            open ? "rotate-180" : ""
+                        }`}
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                    />
+                </button>
 
                 <button
                     type="button"
                     onClick={() => onToggleModule(group, !allSelected)}
                     disabled={disabled}
-                    className="text-[13px] font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline"
+                    className="shrink-0 text-[12px] font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:text-ink-muted disabled:no-underline"
                 >
                     {allSelected ? "Clear" : "Select all"}
                 </button>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 px-3.5 py-3">
-                {permissions.map((permission) => (
-                    <OptionChip
-                        key={permission.key}
-                        selected={selectedKeys.has(permission.key)}
-                        onClick={() => onToggle(permission.key)}
-                        disabled={disabled}
-                    >
-                        {actionLabel(permission.action)}
-                    </OptionChip>
-                ))}
-            </div>
+            {open ? (
+                <div className="flex flex-wrap gap-1.5 px-3 py-2.5">
+                    {permissions.map((permission) => (
+                        <OptionChip
+                            key={permission.key}
+                            selected={selectedKeys.has(permission.key)}
+                            onClick={() => onToggle(permission.key)}
+                            disabled={disabled}
+                        >
+                            {actionLabel(permission.action)}
+                        </OptionChip>
+                    ))}
+                </div>
+            ) : selectedCount > 0 ? (
+                <p
+                    className="m-0 truncate px-3 py-1.5 text-[11px] leading-4 text-ink-muted"
+                    title={selectedLabels}
+                >
+                    {selectedLabels}
+                </p>
+            ) : null}
         </div>
     );
 }
@@ -117,11 +150,67 @@ export function PermissionMatrix({
     loading = false,
 }) {
     const [search, setSearch] = useState("");
+    // Snapshot once groups load: modules with a selection start open, the rest
+    // collapsed. Afterwards the set only changes via explicit expand/collapse,
+    // so toggling chips never makes a card jump open or shut.
+    const [openOverrides, setOpenOverrides] = useState(null);
+    const openInitialized = useRef(false);
+
+    useEffect(() => {
+        if (openInitialized.current || groups.length === 0) return;
+        openInitialized.current = true;
+        setOpenOverrides(
+            new Set(
+                groups
+                    .filter((group) =>
+                        group.permissions.some((permission) =>
+                            selectedKeys.has(permission.key),
+                        ),
+                    )
+                    .map((group) => group.module),
+            ),
+        );
+    }, [groups, selectedKeys]);
 
     const total = useMemo(
         () => groups.reduce((sum, group) => sum + group.permissions.length, 0),
         [groups],
     );
+
+    const isSearching = search.trim().length > 0;
+    const selectedPercent = total
+        ? Math.round((selectedKeys.size / total) * 100)
+        : 0;
+
+    const isModuleOpen = (group) => {
+        if (isSearching) return true;
+        if (openOverrides) return openOverrides.has(group.module);
+        return group.permissions.some((permission) =>
+            selectedKeys.has(permission.key),
+        );
+    };
+
+    const toggleModuleOpen = (group) => {
+        setOpenOverrides((current) => {
+            const next = new Set(
+                current ??
+                    groups
+                        .filter((item) =>
+                            item.permissions.some((permission) =>
+                                selectedKeys.has(permission.key),
+                            ),
+                        )
+                        .map((item) => item.module),
+            );
+            if (next.has(group.module)) next.delete(group.module);
+            else next.add(group.module);
+            return next;
+        });
+    };
+
+    const expandAllModules = () =>
+        setOpenOverrides(new Set(groups.map((group) => group.module)));
+    const collapseAllModules = () => setOpenOverrides(new Set());
 
     const filteredGroups = useMemo(() => {
         const term = search.trim().toLowerCase();
@@ -148,9 +237,9 @@ export function PermissionMatrix({
 
     return (
         <div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line-soft px-4 py-2.5">
                 <div className="flex items-center gap-2.5">
-                    <div className="relative w-[240px] max-w-full">
+                    <div className="relative w-[220px] max-w-full">
                         <SearchInput
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
@@ -161,9 +250,34 @@ export function PermissionMatrix({
                     <span className="hidden shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary sm:inline-flex">
                         {selectedKeys.size} of {total} selected
                     </span>
+                    <span
+                        className="hidden h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-line-soft md:block"
+                        aria-hidden="true"
+                    >
+                        <span
+                            className="block h-full rounded-full bg-primary transition-all"
+                            style={{ width: `${selectedPercent}%` }}
+                        />
+                    </span>
                 </div>
 
                 <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={expandAllModules}
+                        className="text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline"
+                    >
+                        Expand all
+                    </button>
+                    <span className="h-3 w-px bg-line-soft" aria-hidden="true" />
+                    <button
+                        type="button"
+                        onClick={collapseAllModules}
+                        className="text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline"
+                    >
+                        Collapse all
+                    </button>
+                    <span className="h-3 w-px bg-line-soft" aria-hidden="true" />
                     <button
                         type="button"
                         onClick={onSelectAll}
@@ -201,7 +315,7 @@ export function PermissionMatrix({
                     </p>
                 </div>
             ) : (
-                <div className="grid gap-2.5 px-5 py-4">
+                <div className="grid items-start gap-2.5 px-4 py-3 sm:grid-cols-2">
                     {filteredGroups.map((group) => (
                         <ModuleBlock
                             key={group.module}
@@ -210,6 +324,8 @@ export function PermissionMatrix({
                             onToggle={onToggle}
                             onToggleModule={onToggleModule}
                             disabled={disabled}
+                            open={isModuleOpen(group)}
+                            onToggleOpen={() => toggleModuleOpen(group)}
                         />
                     ))}
                 </div>
