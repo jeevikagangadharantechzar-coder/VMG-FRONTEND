@@ -1,18 +1,30 @@
+import { CheckCircle2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert";
+import { Button } from "../../components/ui/Button";
 import { LoadingBlock } from "../../components/ui/LoadingBlock";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { usePermissions } from "../../hooks/usePermissions";
-import { BillingTab } from "../../components/settings/BillingTab";
-import { NotificationsTab } from "../../components/settings/NotificationsTab";
-import { SalaryFormulaTab } from "../../components/settings/SalaryFormulaTab";
+import {
+    BillingTab,
+    NotificationsTab,
+    SalaryFormulaTab,
+    SettingsTabs,
+    TripRulesTab,
+    UsersRolesTab,
+} from "../../components/settings";
 import { SETTINGS_TABS } from "../../config/settingsTabs";
-import { SettingsTabs } from "../../components/settings/SettingsTabs";
-import { TripRulesTab } from "../../components/settings/TripRulesTab";
-import { UsersRolesTab } from "../../components/settings/UsersRolesTab";
 import { useSettings } from "../../hooks/useSettings";
 
 const TAB_IDS = new Set(SETTINGS_TABS.map((tab) => tab.id));
+
+const DESCRIPTIONS = {
+    users: "Users, roles and the business rules the system enforces.",
+    trip: "Trip timing, POD rules and the catalogues the system enforces.",
+    billing: "Billing defaults, invoice numbering and payment terms.",
+    salary: "Salary formula, allowances and payout rules.",
+    notifications: "Email and in-app alerts for operational events.",
+};
 
 export function SettingsPage() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -37,9 +49,19 @@ export function SettingsPage() {
     return (
         <div>
             <PageHeader
-                eyebrow="System"
                 title="Settings"
-                description="Manage your team, trip rules, billing defaults and notification preferences."
+                description={DESCRIPTIONS[activeTab]}
+                actions={
+                    <Button
+                        type="submit"
+                        form="settings-form"
+                        size="sm"
+                        disabled={!canUpdate || initialLoading}
+                    >
+                        <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
+                        Save changes
+                    </Button>
+                }
             />
 
             <SettingsTabs activeTab={activeTab} onChange={handleTabChange} />
@@ -51,7 +73,7 @@ export function SettingsPage() {
                         <button
                             type="button"
                             onClick={reload}
-                            className="text-[12px] font-semibold text-danger underline underline-offset-2"
+                            className="text-[13px] font-semibold text-danger underline underline-offset-2"
                         >
                             Retry
                         </button>

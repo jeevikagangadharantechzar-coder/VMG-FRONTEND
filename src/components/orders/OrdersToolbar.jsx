@@ -2,27 +2,16 @@ import { SearchInput } from "../ui/SearchInput";
 import { Select } from "../ui/Select";
 
 const PICKUP_OPTIONS = [
-    { value: "this-week", label: "This week" },
-    { value: "today", label: "Today" },
-    { value: "this-month", label: "This month" },
     { value: "all", label: "Any date" },
+    { value: "today", label: "Today" },
+    { value: "this-week", label: "This week" },
+    { value: "this-month", label: "This month" },
 ];
 
-const TRIP_TYPE_OPTIONS = [
-    { value: "all", label: "All" },
-    { value: "1 way", label: "1 way" },
-    { value: "2 way", label: "2 way" },
-];
-
-const GOODS_TYPE_OPTIONS = [
-    { value: "all", label: "All" },
-    { value: "Pallet", label: "Pallet" },
-    { value: "Bag", label: "Bag" },
-    { value: "Loose", label: "Loose" },
-];
-
-// Search + dropdown filters for the orders table
-
+// Search + dropdown filters for the orders table. All values are sent to
+// O1 (GET /bookings): search text, pickup date range (from/to) and
+// customerId. The backend list has no trip-type/goods-type params, so
+// those filters are not offered here.
 export function OrdersToolbar({
     search,
     filters,
@@ -34,7 +23,10 @@ export function OrdersToolbar({
 }) {
     const customerOptions = [
         { value: "all", label: "All" },
-        ...customers.map((customer) => ({ value: customer, label: customer })),
+        ...customers.map((customer) => ({
+            value: String(customer.value),
+            label: customer.label,
+        })),
     ];
 
     return (
@@ -65,26 +57,6 @@ export function OrdersToolbar({
                 onChange={(event) => onFilter("customer", event.target.value)}
                 options={customerOptions}
                 className="sm:w-[210px]"
-            />
-
-            <Select
-                id="trip-type"
-                label="Trip type"
-                prefix="Trip type"
-                value={filters.tripType}
-                onChange={(event) => onFilter("tripType", event.target.value)}
-                options={TRIP_TYPE_OPTIONS}
-                className="sm:w-[145px]"
-            />
-
-            <Select
-                id="goods-type"
-                label="Goods type"
-                prefix="Goods type"
-                value={filters.goodsType}
-                onChange={(event) => onFilter("goodsType", event.target.value)}
-                options={GOODS_TYPE_OPTIONS}
-                className="sm:w-[155px]"
             />
 
             {canReset && (

@@ -1,5 +1,6 @@
 import { cn } from "../../utils/cn";
 import { Card } from "../ui/Card";
+import { StatValue } from "../ui/StatValue";
 
 const ICON_TONES = {
     primary: "bg-primary text-primary-soft",
@@ -29,8 +30,8 @@ export function StatCard({ label, value, note, icon: Icon, tone = "primary" }) {
                 </p>
             </div>
 
-            <p className="m-0 mt-3 text-[28px] leading-8 font-bold tracking-[-0.02em] text-ink">
-                {value}
+            <p className="m-0 mt-3 text-[28px] leading-8 font-bold tracking-[-0.02em] text-ink tabular-nums">
+                <StatValue value={value} />
             </p>
 
             {note && (

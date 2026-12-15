@@ -2,6 +2,13 @@ import { X } from "lucide-react";
 import { useEffect } from "react";
 import { cn } from "../../utils/cn";
 
+const MODAL_WIDTHS = {
+    sm: "sm:max-w-md",
+    md: "sm:max-w-lg",
+    lg: "sm:max-w-2xl",
+    xl: "sm:max-w-4xl",
+};
+
 export function Modal({
     open,
     onClose,
@@ -9,6 +16,7 @@ export function Modal({
     description,
     children,
     footer,
+    size = "md",
     className = "",
 }) {
     useEffect(() => {
@@ -44,7 +52,8 @@ export function Modal({
                 aria-modal="true"
                 aria-labelledby="modal-title"
                 className={cn(
-                    "relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-line-soft bg-surface shadow-xl sm:max-w-lg sm:rounded-2xl",
+                    "relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-line-soft bg-surface shadow-xl sm:rounded-2xl",
+                    MODAL_WIDTHS[size] ?? MODAL_WIDTHS.md,
                     className,
                 )}
             >

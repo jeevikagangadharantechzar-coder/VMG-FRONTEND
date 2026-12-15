@@ -1,7 +1,7 @@
 import { useSelector } from "react-redux";
 import { getVisibleSections } from "../../config/navigation";
 import { selectUser } from "../../store/slices/authSlice";
-import { selectOrderList } from "../../store/slices/ordersSlice";
+import { selectOrdersTotal } from "../../store/slices/ordersSlice";
 import { cn } from "../../utils/cn";
 import { BrandLogo } from "./BrandLogo";
 import { SidebarSection } from "./SidebarSection";
@@ -9,10 +9,11 @@ import { SidebarUser } from "./SidebarUser";
 
 export function SidebarContent({ collapsed = false, onNavigate }) {
     const user = useSelector(selectUser);
-    const orders = useSelector(selectOrderList);
+    const ordersTotal = useSelector(selectOrdersTotal);
 
-    // Keep the Orders badge in sync with the live list
-    const sections = getVisibleSections(user, { "/orders": orders.length });
+    // Keep the Orders badge in sync with the server-side order total
+    // (meta.counts.ALL from the last O1 list fetch; hidden until loaded).
+    const sections = getVisibleSections(user, { "/orders": ordersTotal ?? 0 });
 
     return (
         <div className="flex h-full min-h-0 flex-col">

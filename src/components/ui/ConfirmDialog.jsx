@@ -37,7 +37,11 @@ export function ConfirmDialog({
         >
             <div className="flex items-start gap-3">
                 <span
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-danger-soft text-danger"
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                        tone === "danger"
+                            ? "bg-danger-soft text-danger"
+                            : "bg-primary-soft text-primary"
+                    }`}
                     aria-hidden="true"
                 >
                     <AlertTriangle className="h-4 w-4" strokeWidth={2} />

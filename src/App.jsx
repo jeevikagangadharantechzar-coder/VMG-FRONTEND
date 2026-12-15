@@ -1,13 +1,22 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { VmgLogo } from "./components/ui/VmgLogo";
+import { Toaster } from "sonner";
+// import { VmgLogo } from "./components/ui/VmgLogo";
 import { NAV_ITEMS } from "./config/navigation";
 import { AppLayout } from "./layout/AppLayout";
 import { DashboardPage } from "./pages/Dashboard";
 import { ModulePlaceholder } from "./pages/ModulePlaceholder";
+import { AssignConsolePage } from "./pages/dispatch/AssignConsolePage";
+import { DispatchPage } from "./pages/dispatch/DispatchPage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
+import { OrderMatchesPage } from "./pages/orders/OrderMatchesPage";
 import { OrderReviewPage } from "./pages/orders/OrderReviewPage";
+import { AddCustomerPage } from "./pages/customers/AddCustomerPage";
+import { CustomersPage } from "./pages/customers/CustomersPage";
+import { CustomerApprovalPage } from "./pages/customers/CustomerApprovalPage";
+import { CustomerDetailPage } from "./pages/customers/CustomerDetailPage";
+import { DriversPage } from "./pages/drivers/DriversPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { RolesPermissionsPage } from "./pages/settings/RolesPermissionsPage";
 import { ChangePasswordPage } from "./pages/auth/ChangePasswordPage";
@@ -23,7 +32,7 @@ function SessionLoader() {
     return (
         <div className="flex min-h-screen items-center justify-center bg-surface">
             <div className="flex flex-col items-center gap-4">
-                <VmgLogo className="h-14 w-[106px]" />
+                {/* <VmgLogo className="h-14 w-[106px]" /> */}
                 <span
                     className="h-7 w-7 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
                     aria-hidden="true"
@@ -93,6 +102,27 @@ export function AppRoutes() {
                 }
                 />
 
+                <Route path="/orders/:orderId/matches" element={
+                    <PermissionRoute permission="bookings.view">
+                        <OrderMatchesPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/dispatch" element={
+                    <PermissionRoute permission="trips.view">
+                        <DispatchPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/dispatch/assign/console" element={
+                    <PermissionRoute permission="trips.view">
+                        <AssignConsolePage />
+                    </PermissionRoute>
+                }
+                />
+
                 <Route path="/settings" element={
                     <PermissionRoute permission="settings.view">
                         <SettingsPage />
@@ -107,9 +137,59 @@ export function AppRoutes() {
                 }
                 />
 
+                <Route path="/customers" element={
+                    <PermissionRoute permission="customers.view">
+                        <CustomersPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/customers/new" element={
+                    <PermissionRoute permission="customers.create">
+                        <AddCustomerPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/customers/approvals/:approvalId" element={
+                    <PermissionRoute permission="customers.approve">
+                        <CustomerApprovalPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/customers/:customerId/edit" element={
+                    <PermissionRoute permission="customers.update">
+                        <AddCustomerPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/customers/:customerId" element={
+                    <PermissionRoute permission="customers.view">
+                        <CustomerDetailPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/drivers" element={
+                    <PermissionRoute permission="users.view">
+                        <DriversPage />
+                    </PermissionRoute>
+                }
+                />
+
                 {NAV_ITEMS.filter(
                     (item) =>
-                        !["/", "/orders", "/settings", "/settings/roles"].includes(item.to),
+                        ![
+                            "/",
+                            "/orders",
+                            "/dispatch",
+                            "/settings",
+                            "/settings/roles",
+                            "/customers",
+                            "/drivers",
+                        ].includes(item.to),
                 ).map((item) => (
                     <Route
                         key={item.to}
@@ -138,6 +218,15 @@ function App() {
             <SessionBootstrap>
                 <AppRoutes />
             </SessionBootstrap>
+            <Toaster
+                position="top-right"
+                richColors
+                closeButton
+                duration={4000}
+                toastOptions={{
+                    style: { fontFamily: "var(--font-sans)" },
+                }}
+            />
         </BrowserRouter>
     );
 }

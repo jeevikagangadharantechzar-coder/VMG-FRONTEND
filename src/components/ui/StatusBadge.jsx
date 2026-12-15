@@ -10,7 +10,7 @@ const TONES = {
 export function StatusBadge({ tone = "neutral", children, className = "" }) {
     return (
         <span
-            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap ${TONES[tone] ?? TONES.neutral
+            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap ${TONES[tone] ?? TONES.neutral
                 } ${className}`}
         >
             {children}

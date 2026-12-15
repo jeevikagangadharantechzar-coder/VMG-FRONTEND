@@ -1,4 +1,5 @@
 import { Card } from "../ui/Card";
+import { StatValue } from "../ui/StatValue";
 
 export function RevenueCard({ revenue }) {
     const { months } = revenue;
@@ -7,13 +8,20 @@ export function RevenueCard({ revenue }) {
         ...months.flatMap((month) => [month.invoiced, month.collected]),
     );
 
+    // Keep the currency prefix and format only the digits.
+    const totalMatch = String(revenue.total).match(/^(.*?)([\d,.]+)$/);
+    const totalPrefix = totalMatch?.[1] ?? "";
+    const totalValue = Number((totalMatch?.[2] ?? "0").replace(/,/g, ""));
+    const formatTotal = (value) =>
+        `${totalPrefix}${Math.round(value).toLocaleString("en-US")}`;
+
     return (
         <Card className="flex flex-col">
             <div className="px-4 pt-4 pb-3 sm:px-5">
                 <div className="flex items-start justify-between gap-3">
                     <div>
                         <h2 className="m-0 font-semibold text-ink">
-                            Revenue · December
+                            Revenue — December
                         </h2>
                         <p className="m-0 mt-0.5 text-[13px] text-ink-muted">
                             Invoiced vs collected
@@ -24,8 +32,8 @@ export function RevenueCard({ revenue }) {
                     </span>
                 </div>
 
-                <p className="m-0 mt-3 text-[22px] leading-7 font-bold tracking-[-0.02em] text-ink">
-                    {revenue.total}
+                <p className="m-0 mt-3 text-[22px] leading-7 font-bold tracking-[-0.02em] text-ink tabular-nums">
+                    <StatValue value={totalValue} format={formatTotal} />
                 </p>
             </div>
 
@@ -37,13 +45,17 @@ export function RevenueCard({ revenue }) {
                     >
                         <div className="flex h-[96px] w-full items-end justify-center gap-1">
                             <span
-                                className="w-full max-w-[9px] rounded-t-[3px] bg-primary transition-[height] duration-300"
-                                style={{ height: `${Math.max(4, (month.invoiced / max) * 100)}%` }}
+                                className="w-full max-w-[9px] rounded-t-[3px] bg-primary"
+                                style={{
+                                    height: `${Math.max(4, (month.invoiced / max) * 100)}%`,
+                                }}
                                 title={`Invoiced: ${month.invoiced}k`}
                             />
                             <span
-                                className="w-full max-w-[9px] rounded-t-[3px] bg-success transition-[height] duration-300"
-                                style={{ height: `${Math.max(4, (month.collected / max) * 100)}%` }}
+                                className="w-full max-w-[9px] rounded-t-[3px] bg-success"
+                                style={{
+                                    height: `${Math.max(4, (month.collected / max) * 100)}%`,
+                                }}
                                 title={`Collected: ${month.collected}k`}
                             />
                         </div>

@@ -199,10 +199,31 @@ const TIMESTAMP_FORMAT = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-export function formatTimestamp(value, fallback = "Never") {
+export function formatTimestamp(value, fallback = "Never") {  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return TIMESTAMP_FORMAT.format(date).replace(/\b(am|pm)\b/i, (match) =>
+    match.toUpperCase(),
+  );
+}
+
+// "Now", "12 min ago", "1 h ago", "Yesterday", "3 d ago"
+export function formatRelativeTime(value, fallback = "Never") {
   if (!value) return fallback;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return fallback;
+
+  const minutes = Math.round((Date.now() - date.getTime()) / 60_000);
+  if (minutes < 1) return "Now";
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+
+  const days = Math.round(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} d ago`;
+
   return TIMESTAMP_FORMAT.format(date).replace(/\b(am|pm)\b/i, (match) =>
     match.toUpperCase(),
   );

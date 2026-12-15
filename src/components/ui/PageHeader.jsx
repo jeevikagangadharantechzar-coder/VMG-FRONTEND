@@ -24,7 +24,7 @@ export function PageHeader({
                     {title}
                 </h1>
                 {description && (
-                    <p className="m-0 mt-1.5 max-w-2xl text-[13.5px] leading-5 text-ink-muted">
+                    <p className="m-0 mt-1.5 max-w-3xl text-[13.5px] leading-5 text-ink-muted">
                         {description}
                     </p>
                 )}

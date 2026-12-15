@@ -17,6 +17,17 @@ The dashboard navigation is defined once in `src/config/navigation.js` (route, l
 
 Set `VITE_API_BASE_URL` in a `.env.local` file to point API requests at the backend. The default is `/api`.
 
+### Google Maps setup
+
+The New order dialog picks pickup/destination with Google Places Autocomplete and shows a map preview (with an optional "Adjust on map" mode). Add to `.env.local`:
+
+```
+VITE_GOOGLE_MAPS_API_KEY=your-key
+VITE_GOOGLE_MAPS_MAP_ID=optional-map-id
+```
+
+In Google Cloud, enable **Maps JavaScript API**, **Places API (New)** and **Geocoding API** for that key, and restrict it to your web origins. Restart `npm run dev` after changing env values. Without a key the location fields render a setup warning instead of the search box.
+
 ## Design system
 
 All colors, radii and shadows live as Tailwind theme tokens in `src/index.css` (`@theme`). The global primary color is `#014991` and is available through classes such as `bg-primary`, `text-primary`, `border-primary`, `bg-primary-soft`, `text-ink`, `border-line`, `bg-surface`, `text-danger`, and `text-success`.
@@ -45,9 +56,12 @@ Application shell:
 
 Feature modules:
 - `src/components/orders/` — Orders tabs, filters, table and new-order dialog
-- `src/components/orders/review/` — booking details, customer contact, trip price and status timeline cards
+- `src/components/orders/review/` — booking details, customer contact, trip price, join-a-trip suggestion and status timeline cards
 - `src/pages/orders/OrdersPage.jsx` — Orders list wired to the `orders` Redux slice
 - `src/pages/orders/OrderReviewPage.jsx` — full-page planner review at `/orders/:orderId` (open from Review or after creating an order)
+- `src/pages/orders/OrderMatchesPage.jsx` — one-way match selection at `/orders/:orderId/matches`; pick a trip, preview the two legs, then convert the booking to two-way
+- `src/components/orders/matches/` — matching trips, new-booking leg and after-conversion preview cards
+- `src/utils/tripMatches.js` — demo match finder, conversion legs and conversion notes
 - `src/components/settings/` — Settings tabs, team table, password policy, role editor and permission matrix
 - `src/pages/settings/SettingsPage.jsx` — Settings workspace at `/settings` with `users`, `trip`, `billing`, `salary` and `notifications` tabs
 - `src/pages/settings/RolesPermissionsPage.jsx` — Roles & permissions workspace at `/settings/roles`, also linked from the sidebar

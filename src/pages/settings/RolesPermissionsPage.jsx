@@ -1,5 +1,6 @@
 import { ArrowLeft, ChevronRight, Plus, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import { listRoles } from "../../api/rolesApi";
 import { Alert } from "../../components/ui/Alert";
@@ -8,9 +9,11 @@ import { LoadingBlock } from "../../components/ui/LoadingBlock";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SearchInput } from "../../components/ui/SearchInput";
 import { StatusBadge } from "../../components/ui/StatusBadge";
-import { RoleEditor } from "../../components/settings/RoleEditor";
-import { RoleFormModal } from "../../components/settings/RoleFormModal";
-import { SettingsCard } from "../../components/settings/SettingsCard";
+import {
+    RoleEditor,
+    RoleFormModal,
+    SettingsCard,
+} from "../../components/settings";
 import { usePermissions } from "../../hooks/usePermissions";
 import { cn } from "../../utils/cn";
 
@@ -25,7 +28,6 @@ export function RolesPermissionsPage() {
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [notice, setNotice] = useState("");
     const [search, setSearch] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
     const [createOpen, setCreateOpen] = useState(
@@ -90,7 +92,7 @@ export function RolesPermissionsPage() {
         setRoles((current) => [role, ...current.filter((item) => item.id !== role.id)]);
         refreshRoles();
         setSearchParams({ role: String(role.id) }, { replace: true });
-        setNotice(`Role “${role.name}” created. Choose its permissions below.`);
+        toast.success(`Role “${role.name}” created. Choose its permissions below.`);
     };
 
     const handleRoleChanged = () => {
@@ -104,7 +106,7 @@ export function RolesPermissionsPage() {
             remaining[0] ? { role: String(remaining[0].id) } : {},
             { replace: true },
         );
-        setNotice(`Role “${role.name}” deleted.`);
+        toast.success(`Role “${role.name}” deleted.`);
     };
 
     const closeCreate = () => {
@@ -137,13 +139,9 @@ export function RolesPermissionsPage() {
                 }
             />
 
-            {(error || notice) && (
+            {error && (
                 <div className="mb-4">
-                    {error ? (
-                        <Alert type="error">{error}</Alert>
-                    ) : (
-                        <Alert type="success">{notice}</Alert>
-                    )}
+                    <Alert type="error">{error}</Alert>
                 </div>
             )}
 
@@ -154,7 +152,7 @@ export function RolesPermissionsPage() {
                     bodyClassName="p-0"
                     className="xl:sticky xl:top-[88px] xl:self-start"
                 >
-                    <div className="border-b border-line-soft px-3 py-2.5">
+                    <div className="border-b border-line-soft px-0 py-2.5">
                         <SearchInput
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
@@ -175,7 +173,7 @@ export function RolesPermissionsPage() {
                             <p className="m-0 mt-2 text-[13px] font-semibold text-ink">
                                 {roles.length === 0 ? "No roles yet" : "No roles match the search"}
                             </p>
-                            <p className="m-0 mt-1 text-[12px] text-ink-muted">
+                            <p className="m-0 mt-1 text-[13px] text-ink-muted">
                                 {roles.length === 0
                                     ? "Create the first role to get started."
                                     : "Try a different role name or slug."}
@@ -191,7 +189,7 @@ export function RolesPermissionsPage() {
                                             type="button"
                                             onClick={() => handleSelect(role)}
                                             className={cn(
-                                                "flex w-full items-start gap-2.5 border-l-2 px-4 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
+                                                "flex w-full items-start gap-2.5 border-l-2 px-0 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
                                                 isSelected
                                                     ? "border-primary bg-primary-soft/60"
                                                     : "border-transparent hover:bg-surface-subtle",
@@ -221,10 +219,10 @@ export function RolesPermissionsPage() {
                                                         <StatusBadge tone="danger">Disabled</StatusBadge>
                                                     )}
                                                 </div>
-                                                <p className="m-0 mt-0.5 line-clamp-2 text-[11.5px] leading-[16px] text-ink-muted">
+                                                <p className="m-0 mt-0.5 line-clamp-2 text-[13px] leading-[16px] text-ink-muted">
                                                     {role.description || "No description"}
                                                 </p>
-                                                <p className="m-0 mt-1 text-[10.5px] text-ink-muted">
+                                                <p className="m-0 mt-1 text-[13px] text-ink-muted">
                                                     {role.usersCount ?? 0} user
                                                     {(role.usersCount ?? 0) === 1 ? "" : "s"} ·{" "}
                                                     {role.permissionsCount ?? 0} permissions

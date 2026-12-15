@@ -1,6 +1,19 @@
 import { cn } from "../../utils/cn";
 
-export function ToggleSwitch({ id, checked, onChange, disabled = false, label, className = "" }) {
+const CHECKED_TONES = {
+    primary: "bg-primary",
+    success: "bg-status-completed",
+};
+
+export function ToggleSwitch({
+    id,
+    checked,
+    onChange,
+    disabled = false,
+    label,
+    tone = "primary",
+    className = "",
+}) {
     return (
         <button
             id={id}
@@ -12,7 +25,7 @@ export function ToggleSwitch({ id, checked, onChange, disabled = false, label, c
             onClick={() => onChange?.(!checked)}
             className={cn(
                 "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
-                checked ? "bg-primary" : "bg-line",
+                checked ? CHECKED_TONES[tone] ?? CHECKED_TONES.primary : "bg-line",
                 className,
             )}
         >

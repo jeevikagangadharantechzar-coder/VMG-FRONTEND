@@ -14,9 +14,15 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     server: {
       // Local development: forward /api to the Express backend so the app can
-      // use the same relative /api base URL in every environment.
+      // use the same relative /api base URL in every environment. /uploads is
+      // proxied too: the API returns uploaded-file URLs as "/uploads/..."
+      // paths, which <img> tags load from the frontend origin in dev.
       proxy: {
         '/api': {
+          target: env.VITE_API_PROXY_TARGET || 'http://localhost:5000',
+          changeOrigin: true,
+        },
+        '/uploads': {
           target: env.VITE_API_PROXY_TARGET || 'http://localhost:5000',
           changeOrigin: true,
         },

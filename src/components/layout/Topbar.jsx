@@ -1,5 +1,12 @@
 import { Bell, CalendarDays, CircleHelp, Menu } from "lucide-react";
+import { useState } from "react";
 import { useDispatch } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import {
+    resetFilters,
+    setActiveTab,
+    setSearch,
+} from "../../store/slices/ordersSlice";
 import { toggleMobileSidebar } from "../../store/slices/uiSlice";
 import { formatHeaderDate } from "../../utils/date";
 import { IconButton } from "../ui/IconButton";
@@ -10,6 +17,19 @@ const ICON_BUTTON_CLASS =
 
 export function Topbar() {
     const dispatch = useDispatch();
+    const navigate = useNavigate();
+    const [query, setQuery] = useState("");
+
+    const handleSearch = (term) => {
+        if (!term) return;
+
+        // Search the full order list so a term is never hidden by the current
+        // tab or filters.
+        dispatch(resetFilters());
+        dispatch(setActiveTab("all"));
+        dispatch(setSearch(term));
+        navigate("/orders");
+    };
 
     return (
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line-soft bg-surface/95 px-4 backdrop-blur sm:px-6 lg:px-8">
@@ -21,7 +41,11 @@ export function Topbar() {
                 <Menu className="h-4 w-4" strokeWidth={2} />
             </IconButton>
 
-            <TopbarSearch />
+            <TopbarSearch
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onSubmit={handleSearch}
+            />
 
             <div className="ml-auto flex items-center gap-2">
                 <span className="hidden h-9 items-center gap-2 rounded-control border border-line-soft bg-surface px-3 text-[11.5px] font-medium text-ink-soft sm:inline-flex">

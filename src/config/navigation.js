@@ -1,4 +1,5 @@
 import {
+    Banknote,
     ClipboardCheck,
     ClipboardList,
     LayoutDashboard,
@@ -95,6 +96,14 @@ export const NAV_SECTIONS = [
                 badge: 11,
                 description: "Record customer payments and outstanding dues.",
             },
+            {
+                to: "/salaries",
+                label: "Driver salary",
+                icon: Banknote,
+                permission: "salaries.view",
+                description:
+                    "Review driver pay batches generated from trip and salary rules.",
+            },
         ],
     },
     {
@@ -106,15 +115,16 @@ export const NAV_SECTIONS = [
                 label: "Customers",
                 icon: Users,
                 permission: "customers.view",
-                badge: 7,
+                badge: 1,
                 description: "Manage customer accounts and contacts.",
             },
             {
                 to: "/drivers",
                 label: "Drivers",
                 icon: UserRound,
-                permission: "drivers.view",
-                badge: 3,
+                // Drivers are users with the driver role; the /users API
+                // behind this page gates on users.view (user.routes.js).
+                permission: "users.view",
                 description: "Manage driver profiles and availability.",
             },
             {
@@ -135,6 +145,9 @@ export const NAV_SECTIONS = [
                 label: "Settings",
                 icon: Settings,
                 permission: "settings.view",
+                // Exact match only: "/settings/roles" is a separate menu
+                // item, so Settings must not stay active on that route.
+                end: true,
                 description: "Company profile, security and billing settings.",
             },
             {

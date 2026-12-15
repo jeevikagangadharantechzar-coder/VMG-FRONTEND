@@ -1,8 +1,17 @@
 import { Search } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export function TopbarSearch({ value = "", onChange, onSubmit }) {
+export function TopbarSearch({ value, onChange, onSubmit }) {
     const inputRef = useRef(null);
+    const [internalValue, setInternalValue] = useState("");
+
+    // Works either controlled (value + onChange) or on its own, so the field is
+    // always typable.
+    const isControlled = typeof onChange === "function";
+    const currentValue = isControlled ? (value ?? "") : internalValue;
+    const handleChange = isControlled
+        ? onChange
+        : (event) => setInternalValue(event.target.value);
 
     useEffect(() => {
         const handleKeyDown = (event) => {
@@ -22,7 +31,7 @@ export function TopbarSearch({ value = "", onChange, onSubmit }) {
             className="relative hidden min-w-0 flex-1 md:block md:max-w-[430px]"
             onSubmit={(event) => {
                 event.preventDefault();
-                onSubmit?.(value);
+                onSubmit?.(currentValue.trim());
             }}
         >
             <Search
@@ -33,9 +42,8 @@ export function TopbarSearch({ value = "", onChange, onSubmit }) {
             <input
                 ref={inputRef}
                 type="search"
-                value={value}
-                onChange={onChange}
-                readOnly={!onChange}
+                value={currentValue}
+                onChange={handleChange}
                 placeholder="Search trips, orders, customers, invoices"
                 aria-label="Search"
                 className="h-9 w-full rounded-control border border-line-soft bg-surface-subtle pr-14 pl-9 text-[12.5px] text-ink placeholder:text-ink-muted focus:border-primary focus:bg-surface focus:ring-2 focus:ring-primary/15 focus:outline-none"

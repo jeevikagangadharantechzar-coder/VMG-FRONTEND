@@ -1,4 +1,4 @@
-import { ORDER_TABS } from "../data/ordersData";
+import { getTabCountsFromApi, ORDER_TABS } from "../data/ordersData";
 
 const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
@@ -28,10 +28,13 @@ const CURRENCY_FORMAT = new Intl.NumberFormat("en-MY", {
 
 export const ORDER_STATUS_TONES = {
     new: "primary",
-    under_review: "warning",
     priced: "info",
     assigned: "success",
-    driver_rejected: "danger",
+    accepted: "info",
+    in_transit: "warning",
+    delivered: "warning",
+    completed: "success",
+    cancelled: "danger",
     rejected: "danger",
 };
 
@@ -40,6 +43,76 @@ export function formatOrderLoad(order) {
     return [order.weight, order.goodsType, order.tripType, `${order.men} men`]
         .filter(Boolean)
         .join(" · ");
+}
+
+// Order-level trip types (dispatch has its own one-way/two-way/console ids).
+// Single source so "Console" cannot be missing from one dropdown only.
+export const ORDER_TRIP_TYPE_OPTIONS = [
+    { value: "1 way", label: "1 way" },
+    { value: "2 way", label: "2 way" },
+    { value: "Console", label: "Console" },
+];
+
+function stopLabel(stop) {
+    return stop?.label || stop?.name || stop?.address || "";
+}
+
+function getOrderStops(order, listKey, singleKey, scalarLabel, scalarAddress) {
+    if (!order) return [];
+
+    const stops =
+        Array.isArray(order[listKey]) && order[listKey].length > 0
+            ? order[listKey]
+            : order[singleKey]
+              ? [order[singleKey]]
+              : [];
+
+    if (stops.length === 0) {
+        return scalarLabel
+            ? [{ label: scalarLabel, address: scalarAddress ?? scalarLabel }]
+            : [];
+    }
+
+    // from/to stays authoritative for the first stop (the review screen edits
+    // it as plain text); any extra stops come from the pickups/destinations
+    // arrays booked on the New order dialog.
+    return stops.map((stop, index) =>
+        index === 0 && scalarLabel ? { ...stop, label: scalarLabel } : stop,
+    );
+}
+
+// All booked pickup stops, falling back to the legacy single pickup/from.
+export function getOrderPickups(order) {
+    return getOrderStops(order, "pickups", "pickup", order?.from, order?.pickupAddress);
+}
+
+// All booked drop stops, falling back to the legacy single destination/to.
+export function getOrderDestinations(order) {
+    return getOrderStops(
+        order,
+        "destinations",
+        "destination",
+        order?.to,
+        order?.destinationAddress,
+    );
+}
+
+// "Taiping, Ipoh" — every stop, for tooltips and CSV export.
+export function formatStopsList(stops) {
+    const labels = (stops ?? []).map(stopLabel).filter(Boolean);
+    return labels.length > 0 ? labels.join(", ") : "—";
+}
+
+// "Taiping" / "Taiping +2 more" — compact form for the orders table route.
+export function formatStopSummary(stops) {
+    const labels = (stops ?? []).map(stopLabel).filter(Boolean);
+    if (labels.length === 0) return "—";
+    return labels.length > 1 ? `${labels[0]} +${labels.length - 1} more` : labels[0];
+}
+
+// Taiping +1 more → Shah Alam
+export function formatOrderRoute(order) {
+    return `${formatStopSummary(getOrderPickups(order))} → ${formatStopSummary(getOrderDestinations(order))}`;
 }
 
 // 8 Dec, 9:00 AM
@@ -107,34 +180,35 @@ export function getOrderContact(order) {
     };
 }
 
-// Progress timeline for the review sidebar. 
+// Progress timeline for the review sidebar. Real bookings carry the
+// backend `progress` steps (done/current/upcoming) computed from the
+// booking status + history; the legacy local derivation remains only as
+// a fallback for orders without one.
 export function getOrderTimeline(order) {
-    const quote = getOrderQuote(order);
+    if (Array.isArray(order.progress) && order.progress.length > 0) {
+        return order.progress.map((step) => ({
+            id: step.key,
+            label: step.title,
+            detail: step.description,
+            done: step.state === "done",
+            current: step.state === "current",
+        }));
+    }
+
     const isPriced = order.status === "priced" || order.status === "assigned";
     const isAssigned = order.status === "assigned";
-    const received = order.createdAt ?? order.pickupAt;
 
     return [
         {
             id: "received",
             label: "Order received",
-            detail: `${formatDateTime(received)} · ${order.source === "App" ? "customer app" : "planner desk"
-                }`,
+            detail: `${formatDateTime(order.createdAt ?? order.pickupAt)} · ${order.source === "App" ? "customer app" : "planner desk"}`,
             done: true,
-        },
-        {
-            id: "verified",
-            label: "Data keyed & verified",
-            detail:
-                order.status === "new"
-                    ? "Pending verification"
-                    : "Verified with the customer",
-            done: order.status !== "new",
         },
         {
             id: "priced",
             label: "Price updated",
-            detail: isPriced ? `${formatCurrency(quote.total)} · price confirmed` : "Pending",
+            detail: isPriced ? `${formatCurrency(getOrderQuote(order).total)} · price confirmed` : "Pending",
             done: isPriced,
         },
         {
@@ -143,14 +217,6 @@ export function getOrderTimeline(order) {
             detail: isAssigned ? "Driver and truck assigned" : "Next step",
             done: isAssigned,
             current: !isAssigned,
-        },
-        {
-            id: "driver",
-            label: "Driver confirmation",
-            detail: isAssigned
-                ? "Waiting for the driver to accept"
-                : "Within a few hours (3 h) of assignment",
-            done: false,
         },
     ];
 }
@@ -191,20 +257,90 @@ function isInPickupRange(isoString, range) {
     return true;
 }
 
-// Filter the order list by the active tab, search term and toolbar filters. 
+// One-way orders that could be paired with the order under review: same city
+// or state on either end, still open, and picked up within two days of this
+// trip.
+const CITY_STATE = {
+    taiping: "perak",
+    ipoh: "perak",
+    "shah alam": "selangor",
+    klang: "selangor",
+    "port klang": "selangor",
+    rawang: "selangor",
+    penang: "penang",
+    prai: "penang",
+    kulim: "kedah",
+    melaka: "melaka",
+    nilai: "negeri sembilan",
+    seremban: "negeri sembilan",
+    kuantan: "pahang",
+    "johor bahru": "johor",
+};
+
+function routeRegion(city) {
+    const key = String(city ?? "").trim().toLowerCase();
+    return CITY_STATE[key] ?? key;
+}
+
+export function getJoinableTrips(orders, order, limit = 2) {
+    if (!order || order.tripType !== "1 way") return [];
+
+    const pickupAt = new Date(order.pickupAt).getTime();
+    const windowMs = 2 * 24 * 60 * 60 * 1000;
+    const regions = new Set(
+        [...getOrderPickups(order), ...getOrderDestinations(order)].map((stop) =>
+            routeRegion(stopLabel(stop)),
+        ),
+    );
+
+    return orders
+        .filter((candidate) => {
+            if (candidate.id === order.id) return false;
+            if (candidate.tripType !== "1 way") return false;
+            if (candidate.status === "rejected" || candidate.status === "cancelled") {
+                return false;
+            }
+
+            const sameRoute = [
+                ...getOrderPickups(candidate),
+                ...getOrderDestinations(candidate),
+            ].some((stop) => regions.has(routeRegion(stopLabel(stop))));
+            if (!sameRoute) return false;
+
+            const candidateAt = new Date(candidate.pickupAt).getTime();
+            if (Number.isNaN(candidateAt) || Number.isNaN(pickupAt)) return true;
+            return Math.abs(candidateAt - pickupAt) <= windowMs;
+        })
+        .sort((a, b) => {
+            const first = Math.abs(new Date(a.pickupAt).getTime() - pickupAt);
+            const second = Math.abs(new Date(b.pickupAt).getTime() - pickupAt);
+            return first - second;
+        })
+        .slice(0, limit);
+}
+
+// Filter a normalized order list by tab/search/filters. The orders page
+// filters server-side (O1); this remains for small local subsets (matches).
 export function filterOrders(orders, { tab, search, filters }) {
     const term = search.trim().toLowerCase();
+    const tabEntry = ORDER_TABS.find((entry) => entry.id === tab);
 
     return orders.filter((order) => {
-        if (tab !== "all" && order.status !== tab) return false;
+        if (tabEntry?.statuses?.length && !tabEntry.statuses.includes(order.apiStatus)) {
+            return false;
+        }
         if (!isInPickupRange(order.pickupAt, filters.pickupDate)) return false;
-        if (filters.customer !== "all" && order.customer !== filters.customer) {
+        if (
+            filters.customer !== "all" &&
+            String(order.customerId) !== String(filters.customer) &&
+            order.customer !== filters.customer
+        ) {
             return false;
         }
-        if (filters.tripType !== "all" && order.tripType !== filters.tripType) {
+        if (filters.tripType && filters.tripType !== "all" && order.tripType !== filters.tripType) {
             return false;
         }
-        if (filters.goodsType !== "all" && order.goodsType !== filters.goodsType) {
+        if (filters.goodsType && filters.goodsType !== "all" && order.goodsType !== filters.goodsType) {
             return false;
         }
 
@@ -215,6 +351,11 @@ export function filterOrders(orders, { tab, search, filters }) {
             order.customer,
             order.from,
             order.to,
+            ...getOrderPickups(order).flatMap((stop) => [stopLabel(stop), stop.address]),
+            ...getOrderDestinations(order).flatMap((stop) => [
+                stopLabel(stop),
+                stop.address,
+            ]),
             order.source,
             order.goodsType,
             order.tripType,
@@ -225,18 +366,9 @@ export function filterOrders(orders, { tab, search, filters }) {
     });
 }
 
-// Counts shown in the tab bar. 
-export function getOrderTabCounts(orders) {
-    return ORDER_TABS.reduce(
-        (counts, tab) => {
-            counts[tab.id] =
-                tab.id === "all"
-                    ? orders.length
-                    : orders.filter((order) => order.status === tab.id).length;
-            return counts;
-        },
-        { all: orders.length },
-    );
+// Counts shown in the tab bar, from the O1 `meta.counts` map.
+export function getOrderTabCounts(apiCounts) {
+    return getTabCountsFromApi(apiCounts);
 }
 
 // Unique customer names for the toolbar dropdown. 
@@ -268,8 +400,8 @@ export function downloadOrdersCsv(orders, filename = "vmg-orders.csv") {
         order.id,
         order.customer,
         formatPickup(order.pickupAt),
-        order.from,
-        order.to,
+        formatStopsList(getOrderPickups(order)),
+        formatStopsList(getOrderDestinations(order)),
         formatOrderLoad(order),
         order.source,
         order.status,

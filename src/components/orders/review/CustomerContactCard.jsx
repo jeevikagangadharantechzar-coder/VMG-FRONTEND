@@ -1,6 +1,13 @@
 import { Mail, Phone } from "lucide-react";
+import { formatDateTime } from "../../../utils/orders";
 import { Avatar } from "../../ui/Avatar";
 import { Button } from "../../ui/Button";
+
+function formatNoteTime(time) {
+    if (!time) return "";
+    const date = new Date(time);
+    return Number.isNaN(date.getTime()) ? time : formatDateTime(time);
+}
 import { Card } from "../../ui/Card";
 
 /** Customer contact block with call/email shortcuts and logged call notes. */
@@ -68,7 +75,7 @@ export function CustomerContactCard({ contact, notes = [] }) {
                             className="flex gap-3 rounded-lg bg-surface-muted px-3 py-2.5 text-[13px] leading-[18px] text-ink-soft"
                         >
                             <span className="w-[64px] shrink-0 font-semibold text-ink">
-                                {note.time}
+                                {formatNoteTime(note.time)}
                             </span>
                             <span>{note.text}</span>
                         </li>

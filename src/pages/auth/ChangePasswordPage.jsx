@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, KeyRound } from "lucide-react";
+import { ArrowLeft, KeyRound } from "lucide-react";
 import { Alert } from "../../components/ui/Alert";
 import { PasswordField } from "../../components/ui/PasswordField";
 import { PasswordRequirements } from "../../components/ui/PasswordRequirements";
@@ -20,7 +21,6 @@ export function ChangePasswordPage() {
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [validationError, setValidationError] = useState("");
-    const [success, setSuccess] = useState(false);
 
     useEffect(() => {
         dispatch(clearError());
@@ -29,7 +29,6 @@ export function ChangePasswordPage() {
     const handleSubmit = async (event) => {
         event.preventDefault();
         setValidationError("");
-        setSuccess(false);
         dispatch(clearError());
 
         if (!currentPassword) {
@@ -56,7 +55,10 @@ export function ChangePasswordPage() {
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-            setSuccess(true);
+            toast.success("Password changed successfully.", {
+                description:
+                    "For security, other devices have been signed out. This device stays signed in.",
+            });
         } catch (error) {
             console.log(error);
         }
@@ -84,15 +86,6 @@ export function ChangePasswordPage() {
             </div>
 
             <div className="rounded-xl border border-line-soft bg-surface p-5 shadow-card sm:p-7">
-                {success && (
-                    <Alert type="success" className="mb-5">
-                        <p className="m-0 font-semibold">Password changed successfully.</p>
-                        <p className="m-0 mt-0.5">
-                            For security, other devices have been signed out. This device stays
-                            signed in.
-                        </p>
-                    </Alert>
-                )}
 
                 <div className="mb-5 flex items-start gap-2.5 rounded-control bg-surface-subtle px-3.5 py-3 text-ink-soft">
                     <KeyRound
@@ -114,7 +107,6 @@ export function ChangePasswordPage() {
                         value={currentPassword}
                         onChange={(event) => {
                             setValidationError("");
-                            setSuccess(false);
                             setCurrentPassword(event.target.value);
                         }}
                         autoComplete="current-password"
@@ -128,8 +120,7 @@ export function ChangePasswordPage() {
                             value={newPassword}
                             onChange={(event) => {
                                 setValidationError("");
-                                setSuccess(false);
-                                setNewPassword(event.target.value);
+                                    setNewPassword(event.target.value);
                             }}
                             autoComplete="new-password"
                         />
@@ -143,7 +134,6 @@ export function ChangePasswordPage() {
                         value={confirmPassword}
                         onChange={(event) => {
                             setValidationError("");
-                            setSuccess(false);
                             setConfirmPassword(event.target.value);
                         }}
                         autoComplete="new-password"
@@ -174,12 +164,6 @@ export function ChangePasswordPage() {
                 </form>
             </div>
 
-            {success && (
-                <div className="mt-4 flex items-center gap-2 text-[13px] text-success">
-                    <CheckCircle2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                    Your new password is active immediately.
-                </div>
-            )}
         </section>
     );
 }

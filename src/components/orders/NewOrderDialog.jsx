@@ -1,20 +1,18 @@
-import { useState } from "react";
-import { useDispatch } from "react-redux";
-import { addOrder } from "../../store/slices/ordersSlice";
+import { useEffect, useState } from "react";
+import { Plus, X } from "lucide-react";
+import { createOrder, toBookingBody, TRIP_TYPE_TO_CODE } from "../../api/bookingsApi";
+import { listCustomers } from "../../api/customersApi";
+import { ORDER_TRIP_TYPE_OPTIONS } from "../../utils/orders";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { Select } from "../ui/Select";
 import { TextField } from "../ui/TextField";
+import { LocationPicker } from "./LocationPicker";
 
 const GOODS_OPTIONS = [
     { value: "Pallet", label: "Pallet" },
     { value: "Bag", label: "Bag" },
     { value: "Loose", label: "Loose" },
-];
-
-const TRIP_OPTIONS = [
-    { value: "1 way", label: "1 way" },
-    { value: "2 way", label: "2 way" },
 ];
 
 function todayISO() {
@@ -23,28 +21,144 @@ function todayISO() {
     return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10);
 }
 
-function createDefaults() {
+// A pin can be adjusted before reverse geocoding finishes, so fall back to
+// the raw coordinates rather than sending an empty address to the API.
+// city/state/postalCode come from the Photon result and are required by
+// the bookings API (address + city + state per stop).
+function normalizeStop(stop) {
+    const coords = `${stop.lat.toFixed(5)}, ${stop.lng.toFixed(5)}`;
     return {
-        customer: "",
-        pickupDate: todayISO(),
-        pickupTime: "09:00",
-        from: "",
-        to: "",
-        weight: "",
-        goodsType: "Pallet",
-        tripType: "1 way",
-        men: "2",
+        locationName: stop.name || stop.label || "",
+        address: stop.address || coords,
+        city: stop.city ?? "",
+        state: stop.state ?? "",
+        postalCode: stop.postalCode ?? "",
+        latitude: stop.lat,
+        longitude: stop.lng,
     };
 }
 
-//  Planner-side order capture. Adds the order to the Redux list as "new" so the Orders table and sidebar badge update immediately.
+// Stop rows keep a stable id so removing a middle row does not shift the
+// search text held inside each LocationPicker.
+let nextStopId = 0;
 
-export function NewOrderDialog({ open, onClose, onCreated }) {
-    const dispatch = useDispatch();
+function createStopEntry() {
+    nextStopId += 1;
+    return { id: nextStopId, value: null };
+}
+
+function createDefaults(customerId = "") {
+    return {
+        customerId,
+        pickupDate: todayISO(),
+        pickupTime: "09:00",
+        pickups: [createStopEntry()],
+        destinations: [createStopEntry()],
+        weight: "",
+        goodsType: "Pallet",
+        tripType: "1 way",
+        price: "",
+        men: "0",
+    };
+}
+
+// One column of the form: every booked stop plus an "+ Add" row. Pickups and
+// destinations are independent lists, so a console run can book several
+// pickups and several drops on the same order.
+function StopList({
+    stops,
+    idPrefix,
+    baseLabel,
+    placeholder,
+    addLabel,
+    accent,
+    onChangeStop,
+    onAddStop,
+    onRemoveStop,
+}) {
+    return (
+        <div className="flex flex-col gap-3">
+            {stops.map((stop, index) => (
+                <div key={stop.id} className="relative">
+                    <LocationPicker
+                        id={`${idPrefix}-${index + 1}`}
+                        label={index === 0 ? baseLabel : `${baseLabel} ${index + 1}`}
+                        placeholder={placeholder}
+                        value={stop.value}
+                        onChange={(next) => onChangeStop(index, next)}
+                        accent={accent}
+                    />
+                    {index > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => onRemoveStop(index)}
+                            aria-label={`Remove ${baseLabel.toLowerCase()} ${index + 1}`}
+                            className="absolute top-0 right-0 inline-flex items-center gap-1 text-[11px] font-semibold text-danger transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/25"
+                        >
+                            <X className="h-3 w-3" strokeWidth={2.4} aria-hidden="true" />
+                            Remove
+                        </button>
+                    )}
+                </div>
+            ))}
+
+            <button
+                type="button"
+                onClick={onAddStop}
+                className="flex items-center justify-center gap-1.5 rounded-control border border-dashed border-line bg-surface px-3 py-2 text-[12px] font-semibold text-primary transition-colors hover:border-primary-border hover:bg-primary-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+            >
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
+                {addLabel}
+            </button>
+        </div>
+    );
+}
+
+// Planner-side order capture (O3: POST /bookings). Orders can only be
+// created for ACTIVE customers, so the customer field is a dropdown of
+// active customers rather than free text.
+
+export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = null }) {
     const [form, setForm] = useState(createDefaults);
     const [error, setError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const [customers, setCustomers] = useState(null);
+
+    // Fresh form (with the preselected customer, if any) each time the
+    // dialog opens — adjusted during render per the React docs pattern.
+    const [wasOpen, setWasOpen] = useState(false);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open) {
+            setForm(createDefaults(initialCustomerId ? String(initialCustomerId) : ""));
+            setError("");
+        }
+    }
+
+    // Load ACTIVE customers when the dialog opens (O3 requirement).
+    useEffect(() => {
+        if (!open) return undefined;
+        let cancelled = false;
+        listCustomers({ page: 1, limit: 100, status: "ACTIVE" })
+            .then(({ items }) => {
+                if (!cancelled) setCustomers(items ?? []);
+            })
+            .catch((fetchError) => {
+                if (!cancelled) {
+                    setCustomers([]);
+                    setError(
+                        fetchError?.message ||
+                            "Could not load customers. Check your connection and reopen this dialog.",
+                    );
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [open]);
 
     const closeDialog = () => {
+        if (submitting) return;
         setForm(createDefaults());
         setError("");
         onClose();
@@ -55,11 +169,62 @@ export function NewOrderDialog({ open, onClose, onCreated }) {
         setError("");
     };
 
-    const handleSubmit = (event) => {
+    const updateStop = (listName, index, value) => {
+        setForm((current) => ({
+            ...current,
+            [listName]: current[listName].map((stop, currentIndex) =>
+                currentIndex === index ? { ...stop, value } : stop,
+            ),
+        }));
+        setError("");
+    };
+
+    const addStop = (listName) => {
+        setForm((current) => ({
+            ...current,
+            [listName]: [...current[listName], createStopEntry()],
+        }));
+        setError("");
+    };
+
+    const removeStop = (listName, index) => {
+        setForm((current) => ({
+            ...current,
+            [listName]:
+                current[listName].length > 1
+                    ? current[listName].filter((_, currentIndex) => currentIndex !== index)
+                    : current[listName],
+        }));
+        setError("");
+    };
+
+    const handleSubmit = async (event) => {
         event.preventDefault();
 
-        if (!form.customer.trim() || !form.from.trim() || !form.to.trim()) {
-            setError("Customer, pickup location and destination are required.");
+        const pickupValues = form.pickups.map((stop) => stop.value);
+        const destinationValues = form.destinations.map((stop) => stop.value);
+        const tonnage = Number.parseFloat(form.weight);
+        const priceValue = form.price.trim() === "" ? null : Number(form.price);
+
+        if (!form.customerId) {
+            setError("Choose a customer for this order.");
+            return;
+        }
+        if (
+            pickupValues.some((stop) => !stop) ||
+            destinationValues.some((stop) => !stop)
+        ) {
+            setError(
+                "Pickup location and destination are required. Pick a location for every stop, or remove the empty ones.",
+            );
+            return;
+        }
+        if (!Number.isFinite(tonnage) || tonnage <= 0) {
+            setError("Enter the estimated tonnage (more than 0).");
+            return;
+        }
+        if (priceValue !== null && (!Number.isFinite(priceValue) || priceValue < 0)) {
+            setError("Price must be 0 or more, or leave it empty to price later.");
             return;
         }
 
@@ -72,35 +237,74 @@ export function NewOrderDialog({ open, onClose, onCreated }) {
             return;
         }
 
-        const action = dispatch(
-            addOrder({
-                customer: form.customer.trim(),
-                pickupAt: pickupAt.toISOString(),
-                from: form.from.trim(),
-                to: form.to.trim(),
-                weight: form.weight.trim() || "—",
-                goodsType: form.goodsType,
-                tripType: form.tripType,
-                men: Number(form.men) || 1,
-            }),
-        );
+        const pickups = pickupValues.map(normalizeStop);
+        const destinations = destinationValues.map(normalizeStop);
 
-        closeDialog();
-        onCreated?.(action.payload.id);
+        if ([...pickups, ...destinations].some((stop) => !stop.city || !stop.state)) {
+            setError(
+                "Every stop needs a city and state. Pick a search suggestion, or wait for the pin address to resolve, then try again.",
+            );
+            return;
+        }
+
+        const body = {
+            ...toBookingBody({
+                loadingAt: pickupAt,
+                routes: [{ pickups, dropoffs: destinations }],
+                tonnage,
+                goodsType: form.goodsType,
+                manpower: Number(form.men) || 0,
+                notes: "",
+            }),
+            customerId: Number(form.customerId),
+            // Priced straight away only when a price is entered — the API
+            // requires tripType and price together (starts CONFIRMED).
+            ...(priceValue !== null
+                ? { tripType: TRIP_TYPE_TO_CODE[form.tripType], price: priceValue }
+                : {}),
+        };
+
+        setSubmitting(true);
+        setError("");
+        try {
+            const created = await createOrder(body);
+            setForm(createDefaults());
+            onClose();
+            onCreated?.(created.bookingId);
+        } catch (submitError) {
+            const fieldErrors = submitError?.errors
+                ?.map((entry) => entry.message)
+                .filter(Boolean)
+                .join(" ");
+            setError(fieldErrors || submitError?.message || "Could not create the order.");
+        } finally {
+            setSubmitting(false);
+        }
     };
+
+    const customerOptions = [
+        { value: "", label: customers === null ? "Loading customers…" : "Select a customer" },
+        ...(customers ?? []).map((customer) => ({
+            value: String(customer.id),
+            label: customer.customerCode
+                ? `${customer.displayName} (${customer.customerCode})`
+                : customer.displayName,
+        })),
+    ];
 
     return (
         <Modal
             open={open}
             onClose={closeDialog}
+            size="lg"
             title="New order"
             description="Key in a booking request received over the phone or email."
             footer={
                 <>
-                    <Button variant="secondary" onClick={closeDialog}>
+                    <Button variant="secondary" onClick={closeDialog} disabled={submitting}>
                         Cancel
                     </Button>
-                    <Button type="submit" form="new-order-form">
+                    <Button type="submit" form="new-order-form" loading={submitting}>
                         Create order
                     </Button>
                 </>
@@ -112,14 +316,28 @@ export function NewOrderDialog({ open, onClose, onCreated }) {
                 onSubmit={handleSubmit}
                 noValidate
             >
-                <TextField
-                    id="order-customer"
-                    label="Customer"
-                    placeholder="e.g. Chuan Sin Sdn Bhd"
-                    value={form.customer}
-                    onChange={(event) => update("customer", event.target.value)}
-                    autoFocus
-                />
+                <div className="flex flex-col gap-1.5">
+                    <label
+                        htmlFor="order-customer"
+                        className="text-[13px] leading-[18px] font-semibold text-ink-soft"
+                    >
+                        Customer
+                    </label>
+                    <Select
+                        id="order-customer"
+                        label="Customer"
+                        value={form.customerId}
+                        onChange={(event) => update("customerId", event.target.value)}
+                        options={customerOptions}
+                        disabled={customers === null || customers?.length === 0}
+                    />
+                    {customers !== null && customers.length === 0 && !error && (
+                        <p className="m-0 text-[11px] leading-4 text-ink-muted">
+                            No active customers yet. Approve a customer first, then key in
+                            the order.
+                        </p>
+                    )}
+                </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                     <TextField
@@ -138,28 +356,40 @@ export function NewOrderDialog({ open, onClose, onCreated }) {
                     />
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <TextField
-                        id="order-from"
-                        label="Pickup location"
-                        placeholder="e.g. Taiping"
-                        value={form.from}
-                        onChange={(event) => update("from", event.target.value)}
+                <div className="grid items-start gap-3 sm:grid-cols-2">
+                    <StopList
+                        stops={form.pickups}
+                        idPrefix="order-pickup"
+                        baseLabel="Pickup location"
+                        placeholder="Search pickup place, e.g. Taiping"
+                        addLabel="Add pickup location"
+                        onChangeStop={(index, next) => updateStop("pickups", index, next)}
+                        onAddStop={() => addStop("pickups")}
+                        onRemoveStop={(index) => removeStop("pickups", index)}
                     />
-                    <TextField
-                        id="order-to"
-                        label="Destination"
-                        placeholder="e.g. Shah Alam"
-                        value={form.to}
-                        onChange={(event) => update("to", event.target.value)}
+                    <StopList
+                        stops={form.destinations}
+                        idPrefix="order-destination"
+                        baseLabel="Destination"
+                        placeholder="Search destination, e.g. Shah Alam"
+                        addLabel="Add destination"
+                        accent="#dc2626"
+                        onChangeStop={(index, next) =>
+                            updateStop("destinations", index, next)
+                        }
+                        onAddStop={() => addStop("destinations")}
+                        onRemoveStop={(index) => removeStop("destinations", index)}
                     />
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                     <TextField
                         id="order-weight"
-                        label="Load weight"
-                        placeholder="e.g. 12 t"
+                        label="Load weight (t)"
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        placeholder="e.g. 12"
                         value={form.weight}
                         onChange={(event) => update("weight", event.target.value)}
                     />
@@ -167,8 +397,8 @@ export function NewOrderDialog({ open, onClose, onCreated }) {
                         id="order-men"
                         label="Manpower"
                         type="number"
-                        min="1"
-                        max="6"
+                        min="0"
+                        max="20"
                         value={form.men}
                         onChange={(event) => update("men", event.target.value)}
                     />
@@ -203,10 +433,27 @@ export function NewOrderDialog({ open, onClose, onCreated }) {
                             label="Trip type"
                             value={form.tripType}
                             onChange={(event) => update("tripType", event.target.value)}
-                            options={TRIP_OPTIONS}
+                            options={ORDER_TRIP_TYPE_OPTIONS}
                         />
+                        {form.tripType === "Console" && (
+                            <p className="m-0 text-[11px] leading-4 text-ink-muted">
+                                Console run — add as many pickup and drop
+                                locations as needed; dispatch pairs them on one
+                                truck.
+                            </p>
+                        )}
                     </div>
                 </div>
+
+                <TextField
+                    id="order-price"
+                    label="Price (RM)"
+                    inputMode="decimal"
+                    placeholder="Optional — leave empty to price at review"
+                    value={form.price}
+                    onChange={(event) => update("price", event.target.value)}
+                    hint="When filled, the order starts as Priced with this trip type."
+                />
 
                 {error && (
                     <p className="m-0 rounded-control bg-danger-soft px-3 py-2 text-[12px] text-danger">

@@ -55,7 +55,7 @@ export function PasswordField({
             {error ? (
                 <p className="m-0 text-[12px] leading-4 text-danger">{error}</p>
             ) : hint ? (
-                <p className="m-0 text-[12px] leading-4 text-ink-muted">{hint}</p>
+                <p className="m-0 text-[13px] leading-4 text-ink-muted">{hint}</p>
             ) : null}
         </div>
     );

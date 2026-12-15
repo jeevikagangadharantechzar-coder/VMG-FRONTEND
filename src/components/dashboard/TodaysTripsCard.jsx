@@ -2,9 +2,45 @@ import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatLongDate } from "../../utils/date";
 import { Card } from "../ui/Card";
+import { DataTable } from "../ui/DataTable";
 import { StatusBadge } from "../ui/StatusBadge";
 
-// Today's dispatch table. 
+const COLUMNS = [
+    {
+        key: "time",
+        header: "Time",
+        className: "text-ink-muted",
+        render: (trip) => trip.time,
+    },
+    {
+        key: "id",
+        header: "Trip",
+        className: "font-semibold text-ink",
+        render: (trip) => trip.id,
+    },
+    {
+        key: "customer",
+        header: "Customer",
+        render: (trip) => trip.customer,
+    },
+    {
+        key: "route",
+        header: "Route",
+        render: (trip) => trip.route,
+    },
+    {
+        key: "driver",
+        header: "Driver",
+        render: (trip) => trip.driver,
+    },
+    {
+        key: "status",
+        header: "Status",
+        render: (trip) => <StatusBadge tone={trip.tone}>{trip.status}</StatusBadge>,
+    },
+];
+
+// Today's dispatch table.
 export function TodaysTripsCard({ trips }) {
     return (
         <Card className="overflow-hidden">
@@ -26,52 +62,16 @@ export function TodaysTripsCard({ trips }) {
                 </Link>
             </div>
 
-            <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] border-collapse text-left">
-                    <thead>
-                        <tr className="border-y border-line-soft bg-surface-subtle">
-                            {["Time", "Trip", "Customer", "Route", "Driver", "Status"].map(
-                                (heading) => (
-                                    <th
-                                        key={heading}
-                                        scope="col"
-                                        className="px-4 py-2.5 text-[10px] font-bold tracking-[0.06em] text-ink-muted uppercase sm:px-5"
-                                    >
-                                        {heading}
-                                    </th>
-                                ),
-                            )}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {trips.map((trip) => (
-                            <tr
-                                key={trip.id}
-                                className="border-b border-line-soft last:border-0 hover:bg-surface-subtle/70"
-                            >
-                                <td className="px-4 py-3 text-[12px] text-ink-muted sm:px-5">
-                                    {trip.time}
-                                </td>
-                                <td className="px-4 py-3 text-[12px] font-semibold text-ink sm:px-5">
-                                    {trip.id}
-                                </td>
-                                <td className="px-4 py-3 text-[12px] text-ink-soft sm:px-5">
-                                    {trip.customer}
-                                </td>
-                                <td className="px-4 py-3 text-[12px] text-ink-soft sm:px-5">
-                                    {trip.route}
-                                </td>
-                                <td className="px-4 py-3 text-[12px] text-ink-soft sm:px-5">
-                                    {trip.driver}
-                                </td>
-                                <td className="px-4 py-3 sm:px-5">
-                                    <StatusBadge tone={trip.tone}>{trip.status}</StatusBadge>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            <DataTable
+                columns={COLUMNS}
+                rows={trips}
+                rowKey={(trip) => trip.id}
+                minWidth={700}
+                headerRowClassName="bg-surface-subtle"
+                headCellClassName="px-4 py-2.5 text-[11px] font-bold tracking-[0.06em] text-ink-muted uppercase sm:px-5"
+                cellClassName="px-4 py-3 text-[15px] sm:px-5"
+                emptyTitle="No trips scheduled for today"
+            />
         </Card>
     );
 }

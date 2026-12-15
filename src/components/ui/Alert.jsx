@@ -19,6 +19,12 @@ const STYLES = {
     },
 };
 
+/**
+ * Persistent inline banner for form errors and info that must stay visible
+ * until the user fixes the input. Transient action feedback ("saved",
+ * "created", "updated") belongs in Sonner toasts (`toast.success(...)`),
+ * not here.
+ */
 export function Alert({ type = "error", children, className = "" }) {
     const { container, Icon } = STYLES[type] ?? STYLES.info;
 

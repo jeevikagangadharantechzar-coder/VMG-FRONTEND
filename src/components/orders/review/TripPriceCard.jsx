@@ -71,7 +71,7 @@ export function TripPriceCard({
                     value={price}
                     onChange={(event) => onPriceChange(event.target.value)}
                 />
-                <p className="m-0 text-[12px] leading-4 text-ink-muted">
+                <p className="m-0 text-[13px] leading-4 text-ink-muted">
                     Billed monthly · 60 days credit, per customer profile.
                 </p>
                 <Checkbox

@@ -1,12 +1,8 @@
 import { Card } from "../../ui/Card";
 import { Select } from "../../ui/Select";
 import { TextField } from "../../ui/TextField";
+import { ORDER_TRIP_TYPE_OPTIONS } from "../../../utils/orders";
 import { cn } from "../../../utils/cn";
-
-const TRIP_OPTIONS = [
-    { value: "1 way", label: "1 way" },
-    { value: "2 way", label: "2 way" },
-];
 
 const GOODS_OPTIONS = [
     { value: "Pallet", label: "Pallet" },
@@ -14,13 +10,10 @@ const GOODS_OPTIONS = [
     { value: "Loose", label: "Loose" },
 ];
 
-const MANPOWER_OPTIONS = Array.from({ length: 6 }, (_, index) => {
-    const count = index + 1;
-    return {
-        value: String(count),
-        label: `${count} worker${count > 1 ? "s" : ""}`,
-    };
-});
+const MANPOWER_OPTIONS = Array.from({ length: 21 }, (_, count) => ({
+    value: String(count),
+    label: `${count} worker${count === 1 ? "" : "s"}`,
+}));
 
 function SelectField({ id, label, value, onChange, options }) {
     return (
@@ -42,7 +35,7 @@ function SelectField({ id, label, value, onChange, options }) {
     );
 }
 
-export function BookingDetailsCard({ form, onChange, dirtyCount }) {
+export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnly = false }) {
     const hasEdits = dirtyCount > 0;
 
     return (
@@ -76,6 +69,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount }) {
                     label="Customer"
                     value={form.customer}
                     onChange={(event) => onChange("customer", event.target.value)}
+                    readOnly={customerReadOnly}
                     hint={form.customerId ? `Customer ID · ${form.customerId}` : undefined}
                 />
 
@@ -116,7 +110,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount }) {
                     label="Trip type"
                     value={form.tripType}
                     onChange={(event) => onChange("tripType", event.target.value)}
-                    options={TRIP_OPTIONS}
+                    options={ORDER_TRIP_TYPE_OPTIONS}
                 />
 
                 <SelectField
@@ -134,6 +128,28 @@ export function BookingDetailsCard({ form, onChange, dirtyCount }) {
                     onChange={(event) => onChange("men", event.target.value)}
                     options={MANPOWER_OPTIONS}
                 />
+
+                {(form.pickupStops?.length > 1 || form.destinationStops?.length > 1) && (
+                    <div className="flex flex-col gap-1 rounded-control bg-surface-muted px-3 py-2 text-[12px] leading-5 text-ink-soft sm:col-span-2">
+                        {form.pickupStops?.length > 1 && (
+                            <p className="m-0">
+                                <span className="font-semibold text-ink">Pickups:</span>{" "}
+                                {form.pickupStops.join(" · ")}
+                            </p>
+                        )}
+                        {form.destinationStops?.length > 1 && (
+                            <p className="m-0">
+                                <span className="font-semibold text-ink">Drops:</span>{" "}
+                                {form.destinationStops.join(" · ")}
+                            </p>
+                        )}
+                        <p className="m-0 text-[11px] text-ink-muted">
+                            Extra stops stay as booked. The first pickup and
+                            drop above are the editable route shown in the
+                            orders table.
+                        </p>
+                    </div>
+                )}
 
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
                     <label
