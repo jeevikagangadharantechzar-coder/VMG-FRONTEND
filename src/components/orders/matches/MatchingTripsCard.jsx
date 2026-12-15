@@ -93,7 +93,7 @@ export function MatchingTripsCard({ order, matches, selectedId, onSelect }) {
                     <p className="m-0 rounded-lg bg-surface-subtle px-3 py-6 text-center text-[12.5px] text-ink-muted">
                         {order.tripType === "1 way"
                             ? `No one-way trips end at ${order.from}. Assign this booking as a new trip instead.`
-                            : "This order is already a two-way trip."}
+                            : "This trip is already a two-way trip."}
                     </p>
                 ) : (
                     matches.map((trip) => (

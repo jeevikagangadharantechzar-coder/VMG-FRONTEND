@@ -197,7 +197,7 @@ export function TripRulesTab({
 
                 <SettingsCard
                     title="Trip types"
-                    description="The trip types planners can choose when pricing an order."
+                    description="The trip types planners can choose when pricing a trip."
                 >
                     <div className="flex flex-wrap gap-2">
                         {TRIP_TYPE_OPTIONS.map((option) => (
@@ -214,7 +214,7 @@ export function TripRulesTab({
                         ))}
                     </div>
                     <p className="m-0 mt-3 text-[13px] leading-4 text-ink-muted">
-                        Disabled types stop appearing in the order and dispatch forms.
+                        Disabled types stop appearing in the trip and dispatch forms.
                     </p>
                 </SettingsCard>
 
@@ -247,7 +247,7 @@ export function TripRulesTab({
 
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
                 <p className="m-0 text-[13px] text-ink-muted">
-                    Changes apply to new orders, assignments and POD reminders.
+                    Changes apply to new trips, assignments and POD reminders.
                 </p>
                 <Button type="submit" loading={saving} disabled={loading || !canUpdate}>
                     <Save className="h-4 w-4" strokeWidth={2.2} />

@@ -20,9 +20,12 @@ const COLUMNS = [
                 <p className="m-0 text-[12.5px] leading-4 font-bold whitespace-nowrap text-ink">
                     {trip.id}
                 </p>
-                <p className="m-0 mt-0.5 text-[11.5px] leading-4 text-ink-muted">
-                    {trip.orderId}
-                </p>
+                {/* Real bookings have a single code (no separate order id). */}
+                {trip.orderId && trip.orderId !== trip.id && (
+                    <p className="m-0 mt-0.5 text-[11.5px] leading-4 text-ink-muted">
+                        {trip.orderId}
+                    </p>
+                )}
             </div>
         ),
     },
@@ -116,6 +119,19 @@ const COLUMNS = [
                         aria-label={`Reassign ${trip.id}`}
                     >
                         Reassign
+                    </Button>
+                );
+            }
+
+            if (trip.status === "unassigned") {
+                // Priced on Trips, not yet assigned — assignment lives here.
+                return (
+                    <Button
+                        size="sm"
+                        onClick={() => onReassign(trip)}
+                        aria-label={`Assign ${trip.id}`}
+                    >
+                        Assign
                     </Button>
                 );
             }

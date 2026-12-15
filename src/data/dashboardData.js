@@ -12,7 +12,7 @@ import {
 export const DASHBOARD_STATS = [
     {
         id: "orders-review",
-        label: "Orders to review",
+        label: "Trips to review",
         value: "6",
         note: "2 new since 9:00 AM",
         icon: ClipboardList,

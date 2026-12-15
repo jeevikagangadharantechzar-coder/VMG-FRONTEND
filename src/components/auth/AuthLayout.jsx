@@ -25,7 +25,7 @@ export function AuthLayout({
                         Run every trip from one place
                     </h1>
                     <p className="m-0 mb-7 text-[17px] leading-[28px] font-normal text-white/90">
-                        Review orders, set trip types, join one-way trips into two-way,
+                        Review trips, set trip types, join one-way trips into two-way,
                         assign drivers and trucks, verify POD, bill customers and pay
                         drivers.
                     </p>

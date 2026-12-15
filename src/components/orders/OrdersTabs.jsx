@@ -7,7 +7,7 @@ export function OrdersTabs({ activeTab, counts, onChange }) {
         <div
             className="flex gap-1 overflow-x-auto border-b border-line-soft"
             role="tablist"
-            aria-label="Order status"
+            aria-label="Trip status"
         >
             {ORDER_TABS.map((tab) => {
                 const isActive = tab.id === activeTab;

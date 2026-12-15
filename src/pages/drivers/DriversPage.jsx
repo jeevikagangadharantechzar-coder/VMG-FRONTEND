@@ -1,16 +1,13 @@
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import {
-    listDrivers,
-    updateDriverStatus,
-} from "../../api/driversApi";
+import { listDrivers } from "../../api/driversApi";
 import { DriverFormModal } from "../../components/drivers/DriverFormModal";
-import { DriverStatusDialog } from "../../components/drivers/DriverStatusDialog";
+import { DriversStats } from "../../components/drivers/DriversStats";
 import { DriversTable } from "../../components/drivers/DriversTable";
 import { DriversTabs } from "../../components/drivers/DriversTabs";
 import { DriversToolbar } from "../../components/drivers/DriversToolbar";
-import { ResetPasswordModal } from "../../components/settings/users/ResetPasswordModal";
 import { Alert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -19,10 +16,12 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { Pagination } from "../../components/ui/Pagination";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { usePermissions } from "../../hooks/usePermissions";
-import { DRIVER_TABS } from "../../utils/drivers";
+import { DRIVER_TABS, currentMonthLabel } from "../../utils/drivers";
 
 // One server page per request; the backend returns meta.total/totalPages
-// for the Pagination control (same pattern as Customers).
+// for the Pagination control (same pattern as Customers). The same response
+// carries meta.counts (tab badges, following the search) and meta.summary
+// (fleet KPI cards), so no extra count requests are needed.
 const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
 
@@ -38,9 +37,9 @@ function errorMessage(error, fallback) {
 
 export function DriversPage() {
     const { can } = usePermissions();
+    const navigate = useNavigate();
     // The /users endpoints gate on users.* (user.routes.js), not drivers.*.
     const canCreateDriver = can("users.create");
-    const canUpdateDriver = can("users.update");
 
     const [activeTab, setActiveTab] = useState("all");
     const [drivers, setDrivers] = useState([]);
@@ -50,6 +49,7 @@ export function DriversPage() {
         limit: DEFAULT_PAGE_SIZE,
     });
     const [tabCounts, setTabCounts] = useState(null);
+    const [summary, setSummary] = useState(null);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [refreshKey, setRefreshKey] = useState(0);
@@ -62,42 +62,13 @@ export function DriversPage() {
         mode: "create",
         driver: null,
     });
-    const [resetDriver, setResetDriver] = useState(null);
-    const [pendingToggle, setPendingToggle] = useState(null);
-    const [statusUpdating, setStatusUpdating] = useState(false);
 
     const debouncedSearch = useDebouncedValue(search);
     const searchQuery = debouncedSearch.trim();
-    const activeStatus = DRIVER_TABS.find((tab) => tab.id === activeTab)?.status;
+    const activeAvailability = DRIVER_TABS.find((tab) => tab.id === activeTab)
+        ?.availability;
 
     const refresh = () => setRefreshKey((current) => current + 1);
-
-    // Tab badge counts from each status query's meta.total, following the
-    // active search so they describe the filtered result set.
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const entries = await Promise.all(
-                    DRIVER_TABS.map(async (tab) => {
-                        const { meta: m } = await listDrivers({
-                            page: 1,
-                            limit: 1,
-                            search: searchQuery,
-                            status: tab.status,
-                        });
-                        return [tab.id, m?.total ?? 0];
-                    }),
-                );
-                if (!cancelled) setTabCounts(Object.fromEntries(entries));
-            } catch (error) {
-                console.error("Failed to fetch driver counts:", error);
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [searchQuery, refreshKey]);
 
     useEffect(() => {
         let cancelled = false;
@@ -108,11 +79,13 @@ export function DriversPage() {
                     page,
                     limit: pageSize,
                     search: searchQuery,
-                    status: activeStatus,
+                    availability: activeAvailability,
                 });
                 if (cancelled) return;
                 setDrivers(items ?? []);
                 setMeta(metaData ?? { total: 0, page: 1, limit: pageSize });
+                setTabCounts(metaData?.counts ?? null);
+                setSummary(metaData?.summary ?? null);
                 setListError("");
                 // Filters/toggles can shrink the result below the current
                 // page — step back to the last page that exists.
@@ -128,6 +101,8 @@ export function DriversPage() {
                 if (!cancelled) {
                     setDrivers([]);
                     setMeta({ total: 0, page: 1, limit: pageSize });
+                    setTabCounts(null);
+                    setSummary(null);
                     setListError(
                         errorMessage(
                             error,
@@ -142,7 +117,7 @@ export function DriversPage() {
         return () => {
             cancelled = true;
         };
-    }, [activeTab, activeStatus, page, pageSize, searchQuery, refreshKey]);
+    }, [activeTab, activeAvailability, page, pageSize, searchQuery, refreshKey]);
 
     const handleTabChange = (tab) => {
         setActiveTab(tab);
@@ -161,42 +136,13 @@ export function DriversPage() {
 
     const handleDriverSaved = (_driver, message) => {
         toast.success(message);
-        // A newly created driver starts ACTIVE — land on that tab so the
-        // row is visible instead of a stale filtered view.
+        // A newly created driver starts ACTIVE with no trip — land on
+        // "Available" so the row is visible instead of a stale filter.
         if (driverModal.mode === "create") {
-            setActiveTab("active");
+            setActiveTab("available");
             setPage(1);
         }
         refresh();
-    };
-
-    // Confirmed from DriverStatusDialog: PATCH the new status, then
-    // refetch so counts and the active tab stay accurate.
-    const handleConfirmStatusToggle = async (nextStatus) => {
-        const driver = pendingToggle;
-        if (!driver || statusUpdating) return;
-        const isDeactivate = nextStatus === "INACTIVE";
-        setStatusUpdating(true);
-        try {
-            await updateDriverStatus(driver.id, nextStatus);
-            setPendingToggle(null);
-            refresh();
-            toast.success(
-                isDeactivate
-                    ? `${driver.name} has been deactivated.`
-                    : `${driver.name} has been activated.`,
-            );
-        } catch (error) {
-            setPendingToggle(null);
-            toast.error(
-                errorMessage(
-                    error,
-                    "Could not update the driver status. Please try again.",
-                ),
-            );
-        } finally {
-            setStatusUpdating(false);
-        }
     };
 
     const total = meta.total ?? 0;
@@ -213,18 +159,21 @@ export function DriversPage() {
         setPage(Math.floor(firstVisibleIndex / nextPageSize) + 1);
     };
 
+    const activeTabLabel = (
+        DRIVER_TABS.find((tab) => tab.id === activeTab)?.label ?? ""
+    ).toLowerCase();
     const emptyLabel = searchQuery
         ? "matching"
         : activeTab === "all"
           ? ""
-          : activeTab;
+          : activeTabLabel;
 
     return (
         <div>
             <PageHeader
                 eyebrow="Master data"
                 title="Drivers"
-                description="Driver accounts used for trip assignment and the driver app"
+                description="A driver with a pending POD is paused from new assignments until it's uploaded, unless admin approves"
                 actions={
                     canCreateDriver && (
                         <Button
@@ -243,6 +192,8 @@ export function DriversPage() {
                     )
                 }
             />
+
+            <DriversStats summary={summary} />
 
             <DriversTabs
                 activeTab={activeTab}
@@ -274,28 +225,14 @@ export function DriversPage() {
                 ) : (
                     <DriversTable
                         drivers={drivers}
+                        monthLabel={summary?.monthLabel ?? currentMonthLabel()}
                         emptyLabel={emptyLabel}
                         emptyDescription={
                             searchQuery
                                 ? "Try a different search."
                                 : "Drivers matching this status will appear here."
                         }
-                        onEdit={
-                            canUpdateDriver
-                                ? (driver) =>
-                                      setDriverModal({
-                                          open: true,
-                                          mode: "edit",
-                                          driver,
-                                      })
-                                : undefined
-                        }
-                        onResetPassword={
-                            canUpdateDriver ? setResetDriver : undefined
-                        }
-                        onToggleStatus={
-                            canUpdateDriver ? setPendingToggle : undefined
-                        }
+                        onView={(driver) => navigate(`/drivers/${driver.id}`)}
                     />
                 )}
 
@@ -328,24 +265,6 @@ export function DriversPage() {
                     onSaved={handleDriverSaved}
                 />
             )}
-
-            {resetDriver && (
-                <ResetPasswordModal
-                    open
-                    user={resetDriver}
-                    onClose={() => setResetDriver(null)}
-                    onSaved={(message) => toast.success(message)}
-                />
-            )}
-
-            <DriverStatusDialog
-                driver={pendingToggle}
-                loading={statusUpdating}
-                onClose={() => {
-                    if (!statusUpdating) setPendingToggle(null);
-                }}
-                onConfirm={handleConfirmStatusToggle}
-            />
         </div>
     );
 }

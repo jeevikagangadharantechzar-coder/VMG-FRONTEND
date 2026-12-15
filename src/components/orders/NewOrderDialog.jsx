@@ -5,6 +5,7 @@ import { listCustomers } from "../../api/customersApi";
 import { ORDER_TRIP_TYPE_OPTIONS } from "../../utils/orders";
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
+import { SearchableSelect } from "../ui/SearchableSelect";
 import { Select } from "../ui/Select";
 import { TextField } from "../ui/TextField";
 import { LocationPicker } from "./LocationPicker";
@@ -19,6 +20,14 @@ function todayISO() {
     const now = new Date();
     const offset = now.getTimezoneOffset();
     return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10);
+}
+
+// Local current time as HH:MM for the <input type="time"> value.
+function nowTime() {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    return `${hours}:${minutes}`;
 }
 
 // A pin can be adjusted before reverse geocoding finishes, so fall back to
@@ -51,7 +60,9 @@ function createDefaults(customerId = "") {
     return {
         customerId,
         pickupDate: todayISO(),
-        pickupTime: "09:00",
+        // Default date is today, so default the time to the current time
+        // instead of a fixed 09:00 (which is often already in the past).
+        pickupTime: nowTime(),
         pickups: [createStopEntry()],
         destinations: [createStopEntry()],
         weight: "",
@@ -169,6 +180,17 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
         setError("");
     };
 
+    // Selecting today snaps the pickup time to the current time; selecting
+    // any other date leaves the entered time untouched.
+    const updatePickupDate = (value) => {
+        setForm((current) => ({
+            ...current,
+            pickupDate: value,
+            ...(value === todayISO() ? { pickupTime: nowTime() } : {}),
+        }));
+        setError("");
+    };
+
     const updateStop = (listName, index, value) => {
         setForm((current) => ({
             ...current,
@@ -207,7 +229,7 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
         const priceValue = form.price.trim() === "" ? null : Number(form.price);
 
         if (!form.customerId) {
-            setError("Choose a customer for this order.");
+            setError("Choose a customer for this trip.");
             return;
         }
         if (
@@ -228,9 +250,10 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
             return;
         }
 
-        const pickupAt = new Date(
-            `${form.pickupDate}T${form.pickupTime || "09:00"}:00`,
-        );
+        const pickupTime =
+            form.pickupTime ||
+            (form.pickupDate === todayISO() ? nowTime() : "09:00");
+        const pickupAt = new Date(`${form.pickupDate}T${pickupTime}:00`);
 
         if (Number.isNaN(pickupAt.getTime())) {
             setError("Enter a valid pickup date and time.");
@@ -276,28 +299,25 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
                 ?.map((entry) => entry.message)
                 .filter(Boolean)
                 .join(" ");
-            setError(fieldErrors || submitError?.message || "Could not create the order.");
+            setError(fieldErrors || submitError?.message || "Could not create the trip.");
         } finally {
             setSubmitting(false);
         }
     };
 
-    const customerOptions = [
-        { value: "", label: customers === null ? "Loading customers…" : "Select a customer" },
-        ...(customers ?? []).map((customer) => ({
-            value: String(customer.id),
-            label: customer.customerCode
-                ? `${customer.displayName} (${customer.customerCode})`
-                : customer.displayName,
-        })),
-    ];
+    const customerOptions = (customers ?? []).map((customer) => ({
+        value: String(customer.id),
+        label: customer.customerCode
+            ? `${customer.displayName} (${customer.customerCode})`
+            : customer.displayName,
+    }));
 
     return (
         <Modal
             open={open}
             onClose={closeDialog}
-            size="lg"
-            title="New order"
+            size="xl"
+            title="New trip"
             description="Key in a booking request received over the phone or email."
             footer={
                 <>
@@ -305,7 +325,7 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
                         Cancel
                     </Button>
                     <Button type="submit" form="new-order-form" loading={submitting}>
-                        Create order
+                        Create trip
                     </Button>
                 </>
             }
@@ -323,18 +343,28 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
                     >
                         Customer
                     </label>
-                    <Select
+                    {/* SearchableSelect, not a native <Select>: with ~100
+                        active customers the native popup rendered every
+                        option and overflowed past the bottom of the modal.
+                        This panel is capped (max-h-56) and scrolls. */}
+                    <SearchableSelect
                         id="order-customer"
                         label="Customer"
+                        placeholder={
+                            customers === null
+                                ? "Loading customers…"
+                                : "Select a customer"
+                        }
                         value={form.customerId}
-                        onChange={(event) => update("customerId", event.target.value)}
+                        onChange={(nextValue) => update("customerId", nextValue)}
                         options={customerOptions}
                         disabled={customers === null || customers?.length === 0}
+                        emptyMessage="No active customers match your search."
                     />
                     {customers !== null && customers.length === 0 && !error && (
                         <p className="m-0 text-[11px] leading-4 text-ink-muted">
                             No active customers yet. Approve a customer first, then key in
-                            the order.
+                            the trip.
                         </p>
                     )}
                 </div>
@@ -345,7 +375,7 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
                         label="Pickup date"
                         type="date"
                         value={form.pickupDate}
-                        onChange={(event) => update("pickupDate", event.target.value)}
+                        onChange={(event) => updatePickupDate(event.target.value)}
                     />
                     <TextField
                         id="order-pickup-time"
@@ -452,7 +482,7 @@ export function NewOrderDialog({ open, onClose, onCreated, initialCustomerId = n
                     placeholder="Optional — leave empty to price at review"
                     value={form.price}
                     onChange={(event) => update("price", event.target.value)}
-                    hint="When filled, the order starts as Priced with this trip type."
+                    hint="When filled, the trip starts as Priced with this trip type."
                 />
 
                 {error && (

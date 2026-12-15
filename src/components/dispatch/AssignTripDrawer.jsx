@@ -11,12 +11,14 @@ const BADGE_CLASS = {
     success: "bg-success-soft text-success",
     primary: "bg-primary-soft text-primary",
     danger: "bg-danger-soft text-danger",
+    neutral: "bg-surface-muted text-ink-soft",
 };
 
 const BADGE_DOT_CLASS = {
     success: "bg-success",
     primary: "bg-primary",
     danger: "bg-danger",
+    neutral: "bg-ink-muted",
 };
 
 function Radio({ checked, disabled }) {
@@ -58,15 +60,27 @@ function AvailabilityBadge({ badge }) {
 }
 
 /**
- * Right-hand assignment drawer. The planner confirms the trip type, picks an
- * available driver and truck, then sends the trip for confirmation.
+ * Right-hand assignment drawer — Dispatch only. The planner confirms the
+ * trip type, picks an available driver and truck, then sends the trip for
+ * confirmation (POST /bookings/:id/assign via DispatchPage). Drivers come
+ * from GET /drivers (planner assign list) and trucks from the Trucks
+ * master list (GET /trucks) — both real records identified by `id`; the
+ * assign call sends truckId.
  */
-export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onConsole }) {
+export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onConsole, sending = false }) {
+    const driverValue = (driver) => String(driver.id ?? driver.name);
+
     const driverOptions = useMemo(() => {
-        if (trip?.driver && !drivers.some((driver) => driver.name === trip.driver)) {
+        // Reassign: keep the currently assigned driver selectable even if
+        // they no longer appear in the loaded list.
+        if (
+            trip?.driverId &&
+            !drivers.some((driver) => String(driver.id) === String(trip.driverId))
+        ) {
             return [
                 ...drivers,
                 {
+                    id: trip.driverId,
                     name: trip.driver,
                     detail: "Currently assigned to this trip",
                     status: "available",
@@ -78,34 +92,44 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
     }, [drivers, trip]);
 
     const truckOptions = useMemo(() => {
-        const base = ["WXY 4821", "WPK 1182"]
-            .map((value) => trucks.find((truck) => truck.value === value))
-            .filter(Boolean);
+        const options = [...trucks];
 
-        if (trip?.truck && !base.some((truck) => truck.value === trip.truck)) {
-            const current = trucks.find((truck) => truck.value === trip.truck);
-            if (current) base.push(current);
+        // A real booking's current truck may not be one of the presets —
+        // keep it selectable so a reassign can retain it.
+        if (trip?.truck && !options.some((truck) => truck.value === trip.truck)) {
+            options.push({
+                value: trip.truck,
+                title: `${trip.truck} · lorry`,
+                detail: "Currently assigned to this trip",
+                size: "",
+                available: true,
+            });
         }
 
-        if (!base.some((truck) => truck.available)) {
-            const fallback = trucks.find(
-                (truck) => truck.available && !base.some((item) => item.value === truck.value),
-            );
-            if (fallback) base.push(fallback);
-        }
-
-        return base;
+        return options;
     }, [trucks, trip]);
 
     const initialDriver =
         driverOptions.find(
-            (driver) => driver.name === trip?.driver && driver.status === "available",
-        )?.name ?? driverOptions.find((driver) => driver.status === "available")?.name ?? "";
+            (driver) =>
+                trip?.driverId &&
+                String(driver.id) === String(trip.driverId) &&
+                driver.status === "available",
+        )?.id ??
+        driverOptions.find((driver) => driver.status === "available")?.id ??
+        "";
+
+    // The backend rejects a truck whose capacity is below the load
+    // tonnage; disable those here instead of failing on send.
+    const isTooSmall = (option) =>
+        trip?.tonnage != null &&
+        option.capacityTonnes != null &&
+        Number(option.capacityTonnes) < Number(trip.tonnage);
 
     const initialTruck =
         truckOptions.find(
-            (truck) => truck.value === trip?.truck && truck.available,
-        )?.value ?? truckOptions.find((truck) => truck.available)?.value ?? "";
+            (truck) => truck.value === trip?.truck && truck.available && !isTooSmall(truck),
+        )?.value ?? truckOptions.find((truck) => truck.available && !isTooSmall(truck))?.value ?? "";
 
     const [tripType, setTripType] = useState("one-way");
     const [driver, setDriver] = useState(initialDriver);
@@ -126,27 +150,34 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
         };
     }, [onClose]);
 
+    const selectedDriver = driverOptions.find(
+        (option) => driverValue(option) === String(driver),
+    );
     const selectedTruck = truckOptions.find((item) => item.value === truck);
-    const firstName = driver.split(" ")[0];
+    const firstName = selectedDriver?.name?.split(" ")[0] ?? "";
     const isConsole = tripType === "console";
-    const canSend = Boolean(driver && truck);
+    const canSend = Boolean(selectedDriver && truck) && !sending;
 
     const handleAction = () => {
-        if (!canSend) return;
+        if (!canSend || !selectedDriver) return;
 
         if (isConsole) {
             onConsole?.({
                 trip,
-                driver,
+                driver: selectedDriver.name,
+                driverId: selectedDriver.id,
                 truck,
+                truckId: selectedTruck?.truckId ?? selectedTruck?.id ?? null,
                 truckSize: selectedTruck?.size,
             });
             return;
         }
 
         onSend?.({
-            driver,
+            driverId: selectedDriver.id,
+            driver: selectedDriver.name,
             truck,
+            truckId: selectedTruck?.truckId ?? selectedTruck?.id ?? null,
             truckSize: selectedTruck?.size,
             tripType,
         });
@@ -157,7 +188,9 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
             <button
                 type="button"
                 aria-label="Close assignment"
-                onClick={onClose}
+                onClick={() => {
+                    if (!sending) onClose();
+                }}
                 className="absolute inset-0 cursor-default bg-ink/40 backdrop-blur-[1px]"
             />
 
@@ -209,18 +242,24 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                             role="radiogroup"
                             aria-label="Driver"
                         >
+                            {driverOptions.length === 0 && (
+                                <p className="m-0 rounded-xl border border-line-soft bg-surface-subtle px-3.5 py-3 text-[12.5px] leading-5 text-ink-muted">
+                                    No drivers could be loaded. Check that active
+                                    driver accounts exist, then reopen this drawer.
+                                </p>
+                            )}
                             {driverOptions.map((option) => {
                                 const enabled = option.status === "available";
-                                const checked = option.name === driver;
+                                const checked = driverValue(option) === String(driver);
 
                                 return (
                                     <button
-                                        key={option.name}
+                                        key={driverValue(option)}
                                         type="button"
                                         role="radio"
                                         aria-checked={checked}
                                         disabled={!enabled}
-                                        onClick={() => setDriver(option.name)}
+                                        onClick={() => setDriver(option.id ?? option.name)}
                                         className={cn(
                                             "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
                                             "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
@@ -269,9 +308,16 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                             role="radiogroup"
                             aria-label="Truck"
                         >
+                            {truckOptions.length === 0 && (
+                                <p className="m-0 rounded-xl border border-line-soft bg-surface-subtle px-3.5 py-3 text-[12.5px] leading-5 text-ink-muted">
+                                    No trucks could be loaded. Add trucks under
+                                    Master data &gt; Trucks, then reopen this drawer.
+                                </p>
+                            )}
                             {truckOptions.map((option) => {
                                 const checked = option.value === truck;
-                                const enabled = option.available;
+                                const tooSmall = isTooSmall(option);
+                                const enabled = option.available && !tooSmall;
 
                                 return (
                                     <button
@@ -305,6 +351,9 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                                             </span>
                                             <span className="mt-0.5 block text-[13px] leading-4 text-ink-muted">
                                                 {option.detail}
+                                                {tooSmall
+                                                    ? ` · Too small for ${trip.tonnage} t load`
+                                                    : ""}
                                             </span>
                                         </span>
                                     </button>
@@ -332,12 +381,13 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                 </div>
 
                 <footer className="flex items-center justify-end gap-2 border-t border-line-soft px-6 py-4">
-                    <Button variant="secondary" size="sm" onClick={onClose}>
+                    <Button variant="secondary" size="sm" onClick={onClose} disabled={sending}>
                         Cancel
                     </Button>
                     <Button
                         size="sm"
                         onClick={handleAction}
+                        loading={sending}
                         disabled={!canSend}
                         aria-label={
                             isConsole ? "Continue to console setup" : "Send to driver"

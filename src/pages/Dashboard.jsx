@@ -53,7 +53,7 @@ export function DashboardPage() {
                     </Button>
                     <Button size="sm" onClick={() => setNewOrderOpen(true)}>
                         <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
-                        New order
+                        New trip
                     </Button>
                 </div>
             </div>

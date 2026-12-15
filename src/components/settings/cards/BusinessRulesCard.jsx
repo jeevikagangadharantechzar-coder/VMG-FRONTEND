@@ -29,7 +29,7 @@ export function BusinessRulesCard({
     return (
         <SettingsCard
             title="Business rules"
-            description="Applied across orders, POD, billing and salary."
+            description="Applied across trips, POD, billing and salary."
         >
             <div className="flex flex-col gap-3">
                 {error && <p className="m-0 text-[13px] text-danger">{error}</p>}

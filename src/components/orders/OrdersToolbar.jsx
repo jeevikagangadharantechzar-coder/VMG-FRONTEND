@@ -34,8 +34,8 @@ export function OrdersToolbar({
             <SearchInput
                 value={search}
                 onChange={(event) => onSearch(event.target.value)}
-                placeholder="Search order ID, customer or location"
-                label="Search orders"
+                placeholder="Search trip ID, customer or location"
+                label="Search trips"
                 className="sm:min-w-[260px] sm:flex-1"
             />
 

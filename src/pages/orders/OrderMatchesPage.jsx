@@ -50,14 +50,14 @@ function OrderMatchesContent({ order }) {
         return (
             <div className="mx-auto flex max-w-lg flex-col items-center py-16 text-center">
                 <h1 className="m-0 text-[22px] font-bold text-ink">
-                    This order is not a one-way trip
+                    This trip is not a one-way trip
                 </h1>
                 <p className="m-0 mt-1.5 text-[13px] leading-5 text-ink-muted">
                     {order.id} · {order.customer} · {formatOrderRoute(order)} is a{" "}
                     {order.tripType || "unpriced"} booking, so there is nothing to join.
                 </p>
                 <Button to={backPath} className="mt-4">
-                    Back to order
+                    Back to trip
                 </Button>
             </div>
         );
@@ -93,7 +93,7 @@ function OrderMatchesContent({ order }) {
                     .filter(Boolean)
                     .join(" ") ||
                     convertError?.message ||
-                    "Could not convert this order.",
+                    "Could not convert this trip.",
             );
         } finally {
             setConverting(false);
@@ -111,7 +111,7 @@ function OrderMatchesContent({ order }) {
                         to="/orders"
                         className="font-medium text-ink-muted no-underline transition-colors hover:text-primary"
                     >
-                        Orders
+                        Trips
                     </Link>
                     <ChevronRight className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                     <Link
@@ -142,7 +142,7 @@ function OrderMatchesContent({ order }) {
                         {order.price == null && (
                             <p className="m-0 mt-1 text-[12px] text-ink-muted">
                                 Confirm a price on the review screen before converting —
-                                conversion saves the order as two-way at that price.
+                                conversion saves the trip as two-way at that price.
                             </p>
                         )}
                         {error && (
@@ -212,8 +212,8 @@ export function OrderMatchesPage() {
                         order: null,
                         error:
                             fetchError?.status === 404
-                                ? "This order could not be found. It may have been removed."
-                                : fetchError?.message || "Could not load this order.",
+                                ? "This trip could not be found. It may have been removed."
+                                : fetchError?.message || "Could not load this trip.",
                     });
                 }
             });
@@ -233,7 +233,7 @@ export function OrderMatchesPage() {
                     className="h-6 w-6 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
                     aria-hidden="true"
                 />
-                <p className="m-0 text-[13px] text-ink-muted">Loading order…</p>
+                <p className="m-0 text-[13px] text-ink-muted">Loading trip…</p>
             </div>
         );
     }
@@ -241,12 +241,12 @@ export function OrderMatchesPage() {
     if (!order) {
         return (
             <div className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-                <h1 className="m-0 text-[22px] font-bold text-ink">Order not found</h1>
+                <h1 className="m-0 text-[22px] font-bold text-ink">Trip not found</h1>
                 <p className="m-0 mt-1.5 text-[13px] text-ink-muted">
-                    {loadError || "Go back to the orders list to pick another one."}
+                    {loadError || "Go back to the trips list to pick another one."}
                 </p>
                 <Button to="/orders" className="mt-4">
-                    Back to orders
+                    Back to trips
                 </Button>
             </div>
         );

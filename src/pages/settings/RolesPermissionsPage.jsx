@@ -152,7 +152,7 @@ export function RolesPermissionsPage() {
                     bodyClassName="p-0"
                     className="xl:sticky xl:top-[88px] xl:self-start"
                 >
-                    <div className="border-b border-line-soft px-0 py-2.5">
+                    <div className="border-b border-line-soft px-0 py-2">
                         <SearchInput
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
@@ -189,7 +189,7 @@ export function RolesPermissionsPage() {
                                             type="button"
                                             onClick={() => handleSelect(role)}
                                             className={cn(
-                                                "flex w-full items-start gap-2.5 border-l-2 px-0 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
+                                                "flex w-full items-start gap-2.5 border-l-2 px-0 py-2.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
                                                 isSelected
                                                     ? "border-primary bg-primary-soft/60"
                                                     : "border-transparent hover:bg-surface-subtle",
@@ -219,10 +219,13 @@ export function RolesPermissionsPage() {
                                                         <StatusBadge tone="danger">Disabled</StatusBadge>
                                                     )}
                                                 </div>
-                                                <p className="m-0 mt-0.5 line-clamp-2 text-[13px] leading-[16px] text-ink-muted">
+                                                <p
+                                                    className="m-0 mt-0.5 line-clamp-1 text-[13px] leading-[16px] text-ink-muted"
+                                                    title={role.description || undefined}
+                                                >
                                                     {role.description || "No description"}
                                                 </p>
-                                                <p className="m-0 mt-1 text-[13px] text-ink-muted">
+                                                <p className="m-0 mt-0.5 text-[13px] text-ink-muted">
                                                     {role.usersCount ?? 0} user
                                                     {(role.usersCount ?? 0) === 1 ? "" : "s"} ·{" "}
                                                     {role.permissionsCount ?? 0} permissions

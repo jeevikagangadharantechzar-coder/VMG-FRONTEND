@@ -19,10 +19,10 @@ const initialState = {
     activeTab: "new",
     search: "",
     filters: { ...initialFilters },
-    selectedIds: [],
     page: 1,
     pageSize: 10,
-    // Bumped after create/edit/confirm/assign/reject so the list refetches.
+    // Bumped after create/edit/confirm/reject so the list refetches.
+    // (Assignment happens in Dispatch, not from the Trips screens.)
     refreshKey: 0,
 };
 
@@ -75,7 +75,7 @@ export const fetchOrders = createAsyncThunk(
                 ...pickupRange(state.filters.pickupDate),
             });
         } catch (error) {
-            return rejectWithValue(error?.message || "Could not load orders.");
+            return rejectWithValue(error?.message || "Could not load trips.");
         }
     },
 );
@@ -87,7 +87,6 @@ const ordersSlice = createSlice({
         setActiveTab(state, action) {
             state.activeTab = action.payload;
             state.page = 1;
-            state.selectedIds = [];
         },
         setSearch(state, action) {
             state.search = action.payload;
@@ -97,34 +96,18 @@ const ordersSlice = createSlice({
             const { name, value } = action.payload;
             if (name in state.filters) state.filters[name] = value;
             state.page = 1;
-            state.selectedIds = [];
         },
         resetFilters(state) {
             state.filters = { ...initialFilters };
             state.search = "";
             state.page = 1;
-            state.selectedIds = [];
-        },
-        toggleRowSelection(state, action) {
-            const id = action.payload;
-            state.selectedIds = state.selectedIds.includes(id)
-                ? state.selectedIds.filter((current) => current !== id)
-                : [...state.selectedIds, id];
-        },
-        setSelectedIds(state, action) {
-            state.selectedIds = action.payload;
-        },
-        clearSelection(state) {
-            state.selectedIds = [];
         },
         setPage(state, action) {
             state.page = Math.max(1, action.payload);
-            state.selectedIds = [];
         },
         setPageSize(state, action) {
             state.pageSize = action.payload;
             state.page = 1;
-            state.selectedIds = [];
         },
         bumpRefreshKey(state) {
             state.refreshKey += 1;
@@ -152,7 +135,7 @@ const ordersSlice = createSlice({
             })
             .addCase(fetchOrders.rejected, (state, action) => {
                 state.loading = false;
-                state.error = action.payload || "Could not load orders.";
+                state.error = action.payload || "Could not load trips.";
                 state.list = [];
                 state.meta = null;
             });
@@ -164,9 +147,6 @@ export const {
     setSearch,
     setFilter,
     resetFilters,
-    toggleRowSelection,
-    setSelectedIds,
-    clearSelection,
     setPage,
     setPageSize,
     bumpRefreshKey,

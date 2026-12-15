@@ -15,7 +15,7 @@ const MANPOWER_OPTIONS = Array.from({ length: 21 }, (_, count) => ({
     label: `${count} worker${count === 1 ? "" : "s"}`,
 }));
 
-function SelectField({ id, label, value, onChange, options }) {
+function SelectField({ id, label, value, onChange, options, disabled = false }) {
     return (
         <div className="flex flex-col gap-1.5">
             <label
@@ -30,12 +30,13 @@ function SelectField({ id, label, value, onChange, options }) {
                 value={value}
                 onChange={onChange}
                 options={options}
+                disabled={disabled}
             />
         </div>
     );
 }
 
-export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnly = false }) {
+export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnly = false, readOnly = false }) {
     const hasEdits = dirtyCount > 0;
 
     return (
@@ -69,7 +70,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     label="Customer"
                     value={form.customer}
                     onChange={(event) => onChange("customer", event.target.value)}
-                    readOnly={customerReadOnly}
+                    readOnly={customerReadOnly || readOnly}
                     hint={form.customerId ? `Customer ID · ${form.customerId}` : undefined}
                 />
 
@@ -79,6 +80,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     type="datetime-local"
                     value={form.pickupAt}
                     onChange={(event) => onChange("pickupAt", event.target.value)}
+                    readOnly={readOnly}
                 />
 
                 <TextField
@@ -86,6 +88,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     label="Pickup location"
                     value={form.from}
                     onChange={(event) => onChange("from", event.target.value)}
+                    readOnly={readOnly}
                     hint={form.pickupAddress}
                 />
 
@@ -94,6 +97,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     label="Destination location"
                     value={form.to}
                     onChange={(event) => onChange("to", event.target.value)}
+                    readOnly={readOnly}
                     hint={form.destinationAddress}
                 />
 
@@ -103,6 +107,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     placeholder="e.g. 12 t"
                     value={form.weight}
                     onChange={(event) => onChange("weight", event.target.value)}
+                    readOnly={readOnly}
                 />
 
                 <SelectField
@@ -111,6 +116,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     value={form.tripType}
                     onChange={(event) => onChange("tripType", event.target.value)}
                     options={ORDER_TRIP_TYPE_OPTIONS}
+                    disabled={readOnly}
                 />
 
                 <SelectField
@@ -119,6 +125,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     value={form.goodsType}
                     onChange={(event) => onChange("goodsType", event.target.value)}
                     options={GOODS_OPTIONS}
+                    disabled={readOnly}
                 />
 
                 <SelectField
@@ -127,6 +134,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                     value={form.men}
                     onChange={(event) => onChange("men", event.target.value)}
                     options={MANPOWER_OPTIONS}
+                    disabled={readOnly}
                 />
 
                 {(form.pickupStops?.length > 1 || form.destinationStops?.length > 1) && (
@@ -146,7 +154,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                         <p className="m-0 text-[11px] text-ink-muted">
                             Extra stops stay as booked. The first pickup and
                             drop above are the editable route shown in the
-                            orders table.
+                            trips table.
                         </p>
                     </div>
                 )}
@@ -163,6 +171,7 @@ export function BookingDetailsCard({ form, onChange, dirtyCount, customerReadOnl
                         rows={2}
                         value={form.notes}
                         onChange={(event) => onChange("notes", event.target.value)}
+                        readOnly={readOnly}
                         placeholder="Anything the customer or driver should know"
                         className="w-full resize-y rounded-control border border-line bg-surface px-3 py-2 text-[13px] leading-5 text-ink placeholder:text-ink-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none"
                     />

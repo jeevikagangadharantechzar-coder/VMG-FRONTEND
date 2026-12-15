@@ -1,10 +1,13 @@
 import { apiClient } from "./client";
 import { toQuery } from "./query";
 
-// Admin web — Orders (planner), backend module: Bookings (/api/bookings).
-// Postman section "E. BOOKING › 2. Admin web - Orders (planner)":
+// Admin web — Trips (planner), backend module: Bookings (/api/bookings).
+// The backend renamed this section from "Orders" to "Trips" (commit
+// "change from order to trip rename"); the HTTP paths stayed /bookings.
+// Postman section "E. BOOKING › 2. Admin web - Trips (planner)":
 //   O1 list, O2 get, O3 create, O4 edit, O5 confirm, O6 assign, O7 reject
-//   (+ O8 cancel, O9 complete from the "Finish" section).
+//   (+ O8 cancel, O9 complete from the "Finish" section). Function names
+//   keep the *Order wording the pages already use.
 // Backend responses are { success, message, data, meta? } — unwrap `data`
 // here (same pattern as customersApi.js) so pages receive the payload directly.
 const unwrap = (response) => response?.data ?? null;
@@ -145,6 +148,12 @@ export function normalizeBooking(booking) {
         billing: booking.billing ?? null,
         driver: booking.driver ?? null,
         truckNo: booking.truckNo ?? "",
+        // Trucks master record the trip is assigned to ({ id, truckNo, type,
+        // capacityTonnes }); truckId drives a reassign without a lookup.
+        truck: booking.truck ?? null,
+        truckId: booking.truck?.id ?? null,
+        truckType: booking.truck?.type ?? null,
+        truckCapacityTonnes: booking.truck?.capacityTonnes ?? null,
         cancelReason: booking.cancelReason ?? null,
         rejectionReason: booking.rejectionReason ?? null,
         counts: booking.counts ?? null,
@@ -266,10 +275,21 @@ export function confirmOrder(id, { tripType, price, plannerNote }) {
 }
 
 // O6: POST /api/bookings/:id/assign — driver & truck (permission trips.assign)
-export function assignOrder(id, { driverId, truckNo }) {
+// The truck now comes from the Trucks master list: send `truckId`
+// (preferred). `truckNo` is still accepted as a fallback, but the number
+// must belong to an existing ACTIVE truck large enough for the load —
+// the backend answers "Truck not found. Add it under Trucks first"
+// otherwise. At least one of truckId / truckNo is required.
+export function assignOrder(id, { driverId, truckId, truckNo }) {
+    const body = { driverId: Number(driverId) };
+    if (truckId != null && truckId !== "") {
+        body.truckId = Number(truckId);
+    } else if (truckNo) {
+        body.truckNo = String(truckNo).trim().toUpperCase();
+    }
     return request(`/bookings/${id}/assign`, {
         method: "POST",
-        body: { driverId: Number(driverId), truckNo: String(truckNo).trim().toUpperCase() },
+        body,
     }).then(normalizeBooking);
 }
 

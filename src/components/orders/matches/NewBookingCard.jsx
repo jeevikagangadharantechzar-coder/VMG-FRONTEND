@@ -15,7 +15,7 @@ function Field({ label, children }) {
 //  The booking as it will be created for the second leg
 export function NewBookingCard({ order }) {
     const quote = getOrderQuote(order);
-    const workers = Number(order.men) || 1;
+    const workers = quote.men;
 
     return (
         <Card className="overflow-hidden">

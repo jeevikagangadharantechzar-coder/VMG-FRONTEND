@@ -7,7 +7,7 @@ export function OrderStatusCard({ steps }) {
     return (
         <Card className="overflow-hidden">
             <div className="border-b border-line-soft px-4 py-4">
-                <h2 className="m-0 font-semibold text-ink">Order status</h2>
+                <h2 className="m-0 font-semibold text-ink">Trip status</h2>
             </div>
 
             <ol className="m-0 flex list-none flex-col gap-0 p-0 py-2">
