@@ -1,7 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import * as authApi from "../../api/authApi";
 import { clearStoredAuth, getStoredToken, readStoredAuth, saveStoredAuth, updateStoredAuth, } from "../../utils/authStorage";
-import { disablePush } from "../../utils/webPush";
 
 const stored = readStoredAuth();
 
@@ -80,8 +79,6 @@ export const changePasswordUser = createAsyncThunk(
 //  Drop the local session even if the logout call fails
 export const logoutUser = createAsyncThunk("auth/logoutUser", async () => {
     try {
-        // Stop push notifications for this browser while the token still works.
-        await disablePush();
         await authApi.logout();
     } catch {
         // JWT is stateless - a failed logout call must never block signing out locally.
