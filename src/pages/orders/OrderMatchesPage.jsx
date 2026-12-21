@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useDispatch } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { confirmOrder, getOrder, listOrders } from "../../api/bookingsApi";
+import { bookingsApi } from "../../api/bookingsApi";
 import { ConversionPreviewCard } from "../../components/orders/matches/ConversionPreviewCard";
 import { MatchingTripsCard } from "../../components/orders/matches/MatchingTripsCard";
 import { NewBookingCard } from "../../components/orders/matches/NewBookingCard";
@@ -28,7 +28,7 @@ function OrderMatchesContent({ order }) {
     // Candidate trips: open bookings that already have a truck (O1).
     useEffect(() => {
         let cancelled = false;
-        listOrders({ status: "ASSIGNED,ACCEPTED,IN_TRANSIT", limit: 100 })
+        bookingsApi.listOrders({ status: "ASSIGNED,ACCEPTED,IN_TRANSIT", limit: 100 })
             .then(({ items }) => {
                 if (!cancelled) setCandidates(items ?? []);
             })
@@ -76,7 +76,7 @@ function OrderMatchesContent({ order }) {
         setConverting(true);
         setError("");
         try {
-            await confirmOrder(order.bookingId, {
+            await bookingsApi.confirmOrder(order.bookingId, {
                 tripType: "2 way",
                 price: order.price,
                 plannerNote: order.plannerNote || undefined,
@@ -201,7 +201,7 @@ export function OrderMatchesPage() {
 
     useEffect(() => {
         let cancelled = false;
-        getOrder(orderId)
+        bookingsApi.getOrder(orderId)
             .then((result) => {
                 if (!cancelled) setFetched({ orderId, order: result, error: "" });
             })

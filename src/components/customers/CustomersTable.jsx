@@ -1,4 +1,4 @@
-import { UserCheck, UserX } from "lucide-react";
+import { Bell, UserCheck, UserX } from "lucide-react";
 import {
     CUSTOMER_STATUS_LABELS,
     CUSTOMER_STATUS_TONES,
@@ -91,10 +91,12 @@ export function CustomersTable({
     emptyDescription = "Customers matching this status will appear here.",
     onOpen,
     onToggleStatus,
+    onNotify,
 }) {
-    // The Actions column only appears when the page allows status changes
-    // (customers.update); pending/rejected rows render no button.
-    const columns = onToggleStatus
+    // The Actions column appears for status changes (customers.update) and/or
+    // re-notifying admins about a pending approval (customers.approve).
+    const showActions = Boolean(onToggleStatus || onNotify);
+    const columns = showActions
         ? [
               ...COLUMNS,
               {
@@ -102,24 +104,42 @@ export function CustomersTable({
                   header: "Actions",
                   className: "whitespace-nowrap",
                   render: (customer) => {
-                      const toggle = getCustomerStatusToggle(customer);
-                      if (!toggle) return null;
-                      const Icon = toggle.isDeactivate ? UserX : UserCheck;
-                      return (
-                          <Button
-                              variant={toggle.isDeactivate ? "danger" : "soft"}
-                              size="sm"
-                              aria-label={`${toggle.label} ${customer.name}`}
-                              onClick={(event) => {
-                                  // Rows are clickable — don't open the customer.
-                                  event.stopPropagation();
-                                  onToggleStatus(customer);
-                              }}
-                          >
-                              <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
-                              {toggle.label}
-                          </Button>
-                      );
+                      const toggle = onToggleStatus ? getCustomerStatusToggle(customer) : null;
+                      if (toggle) {
+                          const Icon = toggle.isDeactivate ? UserX : UserCheck;
+                          return (
+                              <Button
+                                  variant={toggle.isDeactivate ? "danger" : "soft"}
+                                  size="sm"
+                                  aria-label={`${toggle.label} ${customer.name}`}
+                                  onClick={(event) => {
+                                      // Rows are clickable — don't open the customer.
+                                      event.stopPropagation();
+                                      onToggleStatus(customer);
+                                  }}
+                              >
+                                  <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
+                                  {toggle.label}
+                              </Button>
+                          );
+                      }
+                      if (onNotify && customer.status === "pending") {
+                          return (
+                              <Button
+                                  variant="soft"
+                                  size="sm"
+                                  aria-label={`Notify admins about ${customer.name}`}
+                                  onClick={(event) => {
+                                      event.stopPropagation();
+                                      onNotify(customer);
+                                  }}
+                              >
+                                  <Bell className="h-3.5 w-3.5" strokeWidth={2.2} />
+                                  Notify
+                              </Button>
+                          );
+                      }
+                      return null;
                   },
               },
           ]
@@ -129,7 +149,7 @@ export function CustomersTable({
         <DataTable
             columns={columns}
             rows={customers}
-            minWidth={onToggleStatus ? 1080 : 940}
+            minWidth={showActions ? 1080 : 940}
             rowKey={(customer) =>
                 `${customer.id ?? customer.name}-${customer.branch}`
             }

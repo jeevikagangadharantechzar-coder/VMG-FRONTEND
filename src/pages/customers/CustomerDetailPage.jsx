@@ -13,7 +13,7 @@ import { CustomerProfilePictureCard } from "../../components/customers/detail/Cu
 import { CustomerStatusToggleDialog } from "../../components/customers/CustomerStatusToggleDialog";
 import { Button } from "../../components/ui/Button";
 import { Pill } from "../../components/ui/Pill";
-import { getCustomer, updateCustomerStatus } from "../../api/customersApi";
+import { customersApi } from "../../api/customersApi";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useRouteNoticeToast } from "../../hooks/useRouteNoticeToast";
 import { toast } from "sonner";
@@ -159,7 +159,7 @@ export function CustomerDetailPage() {
         (async () => {
             setLoading(true);
             try {
-                const data = await getCustomer(customerId);
+                const data = await customersApi.getCustomer(customerId);
                 if (!cancelled) setCustomer(toDetailCustomer(data));
             } catch (error) {
                 console.error("Failed to fetch customer:", error);
@@ -178,7 +178,7 @@ export function CustomerDetailPage() {
         const isDeactivate = nextStatus === "INACTIVE";
         setStatusUpdating(true);
         try {
-            await updateCustomerStatus(customerId, nextStatus);
+            await customersApi.updateCustomerStatus(customerId, nextStatus);
             setCustomer((prev) =>
                 prev
                     ? {
@@ -324,7 +324,7 @@ export function CustomerDetailPage() {
                                 {statusToggle.label}
                             </Button>
                         )}
-                        <Button size="sm" to={`/orders?new=1&customerId=${customerId}`}>
+                        <Button size="sm" to={`/orders/new?customerId=${customerId}`}>
                             <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
                             New trip
                         </Button>

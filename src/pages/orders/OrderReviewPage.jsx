@@ -3,17 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useDispatch } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-    cancelOrder,
-    completeOrder,
-    confirmOrder,
-    getOrder,
-    listOrders,
-    rejectOrder,
-    toBookingBody,
-    toStopPayload,
-    updateOrder,
-} from "../../api/bookingsApi";
+import { bookingsApi, toBookingBody, toStopPayload } from "../../api/bookingsApi";
 import { BookingDetailsCard } from "../../components/orders/review/BookingDetailsCard";
 import { CustomerContactCard } from "../../components/orders/review/CustomerContactCard";
 import { JoinTripCard } from "../../components/orders/review/JoinTripCard";
@@ -165,7 +155,7 @@ function OrderReviewContent({ order: initialOrder }) {
     useEffect(() => {
         if (order.tripType !== "1 way") return undefined;
         let cancelled = false;
-        listOrders({ status: "PENDING_REVIEW,CONFIRMED,ASSIGNED", limit: 50 })
+        bookingsApi.listOrders({ status: "PENDING_REVIEW,CONFIRMED,ASSIGNED", limit: 50 })
             .then(({ items }) => {
                 if (!cancelled) setJoinableTrips(getJoinableTrips(items, order));
             })
@@ -233,7 +223,7 @@ function OrderReviewContent({ order: initialOrder }) {
         }
         setBusy("edit");
         try {
-            const result = await updateOrder(
+            const result = await bookingsApi.updateOrder(
                 order.bookingId,
                 toBookingBody({
                     loadingAt: new Date(form.pickupAt),
@@ -297,7 +287,7 @@ function OrderReviewContent({ order: initialOrder }) {
                     setError("Estimated tonnage must be more than 0.");
                     return;
                 }
-                current = await updateOrder(
+                current = await bookingsApi.updateOrder(
                     order.bookingId,
                     toBookingBody({
                         loadingAt: new Date(form.pickupAt),
@@ -309,7 +299,7 @@ function OrderReviewContent({ order: initialOrder }) {
                     }),
                 );
             }
-            const result = await confirmOrder(current.bookingId, {
+            const result = await bookingsApi.confirmOrder(current.bookingId, {
                 tripType: form.tripType,
                 price,
                 plannerNote: form.notes,
@@ -344,8 +334,8 @@ function OrderReviewContent({ order: initialOrder }) {
         try {
             const result =
                 kind === "reject"
-                    ? await rejectOrder(order.bookingId, trimmed)
-                    : await cancelOrder(order.bookingId, trimmed);
+                    ? await bookingsApi.rejectOrder(order.bookingId, trimmed)
+                    : await bookingsApi.cancelOrder(order.bookingId, trimmed);
             setReasonDialog(null);
             setReason("");
             applyResult(
@@ -364,7 +354,7 @@ function OrderReviewContent({ order: initialOrder }) {
     const submitComplete = async () => {
         setBusy("complete");
         try {
-            const result = await completeOrder(order.bookingId);
+            const result = await bookingsApi.completeOrder(order.bookingId);
             setCompleteOpen(false);
             applyResult(result, "Trip completed.");
         } catch (completeError) {
@@ -374,7 +364,7 @@ function OrderReviewContent({ order: initialOrder }) {
         }
     };
 
-    const newTrip = () => navigate("/orders?new=1");
+    const newTrip = () => navigate("/orders/new");
     const reviewMatches = () => navigate(`/orders/${order.bookingId}/matches`);
 
     const submittedOn = order.createdAt
@@ -650,7 +640,7 @@ export function OrderReviewPage() {
 
     useEffect(() => {
         let cancelled = false;
-        getOrder(orderId)
+        bookingsApi.getOrder(orderId)
             .then((result) => {
                 if (!cancelled) setFetched({ orderId, order: result, error: "" });
             })

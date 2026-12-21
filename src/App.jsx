@@ -10,6 +10,7 @@ import { ModulePlaceholder } from "./pages/ModulePlaceholder";
 import { AssignConsolePage } from "./pages/dispatch/AssignConsolePage";
 import { DispatchPage } from "./pages/dispatch/DispatchPage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
+import { NewOrderPage } from "./pages/orders/NewOrderPage";
 import { OrderMatchesPage } from "./pages/orders/OrderMatchesPage";
 import { OrderReviewPage } from "./pages/orders/OrderReviewPage";
 import { AddCustomerPage } from "./pages/customers/AddCustomerPage";
@@ -94,6 +95,13 @@ export function AppRoutes() {
                 <Route path="/orders" element={
                     <PermissionRoute permission="bookings.view">
                         <OrdersPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/orders/new" element={
+                    <PermissionRoute permission="bookings.create">
+                        <NewOrderPage />
                     </PermissionRoute>
                 }
                 />

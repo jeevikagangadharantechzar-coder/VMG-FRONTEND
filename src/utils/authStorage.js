@@ -20,9 +20,6 @@ function parseAuth(raw) {
     }
 }
 
-//  Reads the persisted session. "Keep me signed in" uses localStorage;
-//  otherwise the token lives in sessionStorage and disappears with the tab.
-
 export function readStoredAuth() {
     for (const kind of ["local", "session"]) {
         const value = parseAuth(getStorage(kind)?.getItem(STORAGE_KEY));

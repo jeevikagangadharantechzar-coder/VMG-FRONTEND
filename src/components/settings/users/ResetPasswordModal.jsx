@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { resetUserPassword } from "../../../api/usersApi";
+import { usersApi } from "../../../api/usersApi";
 import { usePasswordPolicy } from "../../../hooks/usePasswordPolicy";
 import { isPasswordValid } from "../../../utils/passwordPolicy";
 import { Alert } from "../../ui/Alert";
@@ -34,7 +34,7 @@ export function ResetPasswordModal({ open, user, onClose, onSaved }) {
         setSaving(true);
         setError("");
         try {
-            await resetUserPassword(user.id, {
+            await usersApi.resetUserPassword(user.id, {
                 newPassword: form.newPassword,
                 confirmPassword: form.confirmPassword,
             });

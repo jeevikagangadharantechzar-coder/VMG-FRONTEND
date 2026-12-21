@@ -1,7 +1,9 @@
+// countKey is the meta.counts key on the list response (backend status);
+// the mock `count` is only used for CUSTOMER_TOTAL.
 export const CUSTOMER_TABS = [
-    { id: "active", label: "Active", count: 38 },
-    { id: "pending", label: "Pending approval", count: 1 },
-    { id: "inactive", label: "Inactive", count: 4 },
+    { id: "active", label: "Active", count: 38, countKey: "ACTIVE" },
+    { id: "pending", label: "Pending approval", count: 1, countKey: "PENDING_APPROVAL" },
+    { id: "inactive", label: "Inactive", count: 4, countKey: "INACTIVE" },
 ];
 
 export const CUSTOMERS = [

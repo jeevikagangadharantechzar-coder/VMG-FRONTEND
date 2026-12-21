@@ -7,40 +7,35 @@ async function request(path, options) {
     return unwrap(await apiClient(path, options));
 }
 
-// GET /api/roles
-export async function listRoles({
-    page = 1,
-    limit = 100,
-    search,
-    isActive,
-} = {}) {
-    const response = await apiClient(
-        `/roles${toQuery({ page, limit, search, isActive })}`,
-    );
-    return { items: response?.data ?? [], meta: response?.meta ?? null };
-}
+export const rolesApi = {
+    // GET /api/roles
+    listRoles: async ({
+        page = 1,
+        limit = 100,
+        search,
+        isActive,
+    } = {}) => {
+        const response = await apiClient(
+            `/roles${toQuery({ page, limit, search, isActive })}`,
+        );
+        return { items: response?.data ?? [], meta: response?.meta ?? null };
+    },
 
-// GET /api/roles/:id 
-export function getRole(id) {
-    return request(`/roles/${id}`);
-}
+    // GET /api/roles/:id
+    getRole: (id) => request(`/roles/${id}`),
 
-export function createRole(payload) {
-    return request("/roles", { method: "POST", body: payload });
-}
+    createRole: (payload) =>
+        request("/roles", { method: "POST", body: payload }),
 
-export function updateRole(id, payload) {
-    return request(`/roles/${id}`, { method: "PUT", body: payload });
-}
+    updateRole: (id, payload) =>
+        request(`/roles/${id}`, { method: "PUT", body: payload }),
 
-// PUT /api/roles/:id/permissions
-export function setRolePermissions(id, permissions) {
-    return request(`/roles/${id}/permissions`, {
-        method: "PUT",
-        body: { permissions },
-    });
-}
+    // PUT /api/roles/:id/permissions
+    setRolePermissions: (id, permissions) =>
+        request(`/roles/${id}/permissions`, {
+            method: "PUT",
+            body: { permissions },
+        }),
 
-export function deleteRole(id) {
-    return request(`/roles/${id}`, { method: "DELETE" });
-}
+    deleteRole: (id) => request(`/roles/${id}`, { method: "DELETE" }),
+};

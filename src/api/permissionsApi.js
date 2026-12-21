@@ -7,22 +7,19 @@ async function request(path, options) {
     return unwrap(await apiClient(path, options));
 }
 
-// GET /api/permissions?grouped=true -> [{ module, permissions: [...] }] 
-export async function listPermissions({ module, grouped = true } = {}) {
-    const response = await apiClient(
-        `/permissions${toQuery({ module, grouped: grouped ? "true" : "false" })}`,
-    );
-    return response?.data ?? [];
-}
+export const permissionsApi = {
+    // GET /api/permissions?grouped=true
+    listPermissions: async ({ module, grouped = true } = {}) => {
+        const response = await apiClient(`/permissions${toQuery({ module, grouped: grouped ? "true" : "false" })}`);
+        return response?.data ?? [];
+    },
 
-export function createPermission(payload) {
-    return request("/permissions", { method: "POST", body: payload });
-}
+    createPermission: (payload) =>
+        request("/permissions", { method: "POST", body: payload }),
 
-export function updatePermission(id, payload) {
-    return request(`/permissions/${id}`, { method: "PUT", body: payload });
-}
+    updatePermission: (id, payload) =>
+        request(`/permissions/${id}`, { method: "PUT", body: payload }),
 
-export function deletePermission(id) {
-    return request(`/permissions/${id}`, { method: "DELETE" });
-}
+    deletePermission: (id) =>
+        request(`/permissions/${id}`, { method: "DELETE" }),
+};

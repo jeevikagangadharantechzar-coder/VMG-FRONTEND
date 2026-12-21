@@ -8,12 +8,8 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { getGroupedSettings } from "../../api/settingsApi";
-import {
-    deleteTruck,
-    getTruck,
-    updateTruckStatus,
-} from "../../api/trucksApi";
+import { settingsApi } from "../../api/settingsApi";
+import { trucksApi } from "../../api/trucksApi";
 import { TruckDeleteDialog } from "../../components/trucks/TruckDeleteDialog";
 import { TruckFormModal } from "../../components/trucks/TruckFormModal";
 import { TruckStatusDialog } from "../../components/trucks/TruckStatusDialog";
@@ -106,7 +102,7 @@ export function TruckDetailPage() {
     const [truckTypes, setTruckTypes] = useState(DEFAULT_TRUCK_TYPES);
 
     const refreshTruck = useCallback(async () => {
-        const fresh = await getTruck(truckId);
+        const fresh = await trucksApi.getTruck(truckId);
         setTruck(fresh);
         return fresh;
     }, [truckId]);
@@ -116,7 +112,7 @@ export function TruckDetailPage() {
         (async () => {
             setLoading(true);
             try {
-                const fresh = await getTruck(truckId);
+                const fresh = await trucksApi.getTruck(truckId);
                 if (cancelled) return;
                 setTruck(fresh);
                 setLoadError("");
@@ -140,7 +136,7 @@ export function TruckDetailPage() {
     useEffect(() => {
         if (!canViewSettings) return undefined;
         let cancelled = false;
-        getGroupedSettings()
+        settingsApi.getGroupedSettings()
             .then((grouped) => {
                 if (cancelled) return;
                 setTruckTypes(
@@ -161,7 +157,7 @@ export function TruckDetailPage() {
         if (!truck || statusUpdating) return;
         setStatusUpdating(true);
         try {
-            await updateTruckStatus(truck.id, nextStatus);
+            await trucksApi.updateTruckStatus(truck.id, nextStatus);
             setStatusOpen(false);
             await refreshTruck();
             toast.success(
@@ -188,7 +184,7 @@ export function TruckDetailPage() {
         if (!truck || deleting) return;
         setDeleting(true);
         try {
-            await deleteTruck(truck.id);
+            await trucksApi.deleteTruck(truck.id);
             setDeleteOpen(false);
             toast.success(`${truck.truckNo} deleted.`);
             navigate("/trucks");

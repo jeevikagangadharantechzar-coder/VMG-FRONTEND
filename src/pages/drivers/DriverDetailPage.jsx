@@ -8,7 +8,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { getDriver, updateDriverStatus } from "../../api/driversApi";
+import { driversApi } from "../../api/driversApi";
 import { DriverFormModal } from "../../components/drivers/DriverFormModal";
 import { DriverStatusDialog } from "../../components/drivers/DriverStatusDialog";
 import { ResetPasswordModal } from "../../components/settings/users/ResetPasswordModal";
@@ -100,7 +100,7 @@ export function DriverDetailPage() {
     const [statusUpdating, setStatusUpdating] = useState(false);
 
     const refreshDriver = useCallback(async () => {
-        const fresh = await getDriver(driverId);
+        const fresh = await driversApi.getDriver(driverId);
         setDriver(fresh);
         return fresh;
     }, [driverId]);
@@ -110,7 +110,7 @@ export function DriverDetailPage() {
         (async () => {
             setLoading(true);
             try {
-                const fresh = await getDriver(driverId);
+                const fresh = await driversApi.getDriver(driverId);
                 if (cancelled) return;
                 setDriver(fresh);
                 setLoadError("");
@@ -138,7 +138,7 @@ export function DriverDetailPage() {
         const isDeactivate = nextStatus === "INACTIVE";
         setStatusUpdating(true);
         try {
-            await updateDriverStatus(driver.id, nextStatus);
+            await driversApi.updateDriverStatus(driver.id, nextStatus);
             setStatusDialogOpen(false);
             await refreshDriver();
             toast.success(

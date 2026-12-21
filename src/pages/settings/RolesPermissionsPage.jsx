@@ -1,10 +1,11 @@
-import { ArrowLeft, ChevronRight, Plus, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ChevronRight, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
-import { listRoles } from "../../api/rolesApi";
+import { rolesApi } from "../../api/rolesApi";
 import { Alert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { LoadingBlock } from "../../components/ui/LoadingBlock";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SearchInput } from "../../components/ui/SearchInput";
@@ -30,13 +31,15 @@ export function RolesPermissionsPage() {
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+    const [pendingDeleteRole, setPendingDeleteRole] = useState(null);
+    const [deletingRole, setDeletingRole] = useState(false);
     const [createOpen, setCreateOpen] = useState(
         searchParams.get("new") === "1",
     );
 
     useEffect(() => {
         let active = true;
-        listRoles({ limit: 100 })
+        rolesApi.listRoles({ limit: 100 })
             .then(({ items }) => {
                 if (!active) return;
                 setRoles(items);
@@ -109,6 +112,22 @@ export function RolesPermissionsPage() {
         toast.success(`Role “${role.name}” deleted.`);
     };
 
+    const handleConfirmDeleteRole = async () => {
+        const role = pendingDeleteRole;
+        if (!role || deletingRole) return;
+        setDeletingRole(true);
+        try {
+            await rolesApi.deleteRole(role.id);
+            setPendingDeleteRole(null);
+            handleDeleted(role);
+        } catch (requestError) {
+            setPendingDeleteRole(null);
+            toast.error(requestError.message || "Unable to delete this role.");
+        } finally {
+            setDeletingRole(false);
+        }
+    };
+
     const closeCreate = () => {
         setCreateOpen(false);
         setSearchParams(
@@ -152,7 +171,7 @@ export function RolesPermissionsPage() {
                     bodyClassName="p-0"
                     className="xl:sticky xl:top-[88px] xl:self-start"
                 >
-                    <div className="border-b border-line-soft px-0 py-2">
+                    <div className="border-b border-line-soft px-3 py-3">
                         <SearchInput
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
@@ -183,13 +202,16 @@ export function RolesPermissionsPage() {
                         <ul className="m-0 list-none p-0">
                             {filteredRoles.map((role) => {
                                 const isSelected = selectedRole?.id === role.id;
+                                const showDeleteIcon = canDelete && !role.isSystem;
+                                const assignedUsers = role.usersCount ?? 0;
                                 return (
-                                    <li key={role.id}>
+                                    <li key={role.id} className="relative">
                                         <button
                                             type="button"
                                             onClick={() => handleSelect(role)}
                                             className={cn(
-                                                "flex w-full items-start gap-2.5 border-l-2 px-0 py-2.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
+                                                "group flex w-full items-center gap-2.5 border-l-2 px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
+                                                showDeleteIcon && "pr-12",
                                                 isSelected
                                                     ? "border-primary bg-primary-soft/60"
                                                     : "border-transparent hover:bg-surface-subtle",
@@ -197,10 +219,10 @@ export function RolesPermissionsPage() {
                                         >
                                             <span
                                                 className={cn(
-                                                    "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg",
+                                                    "grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors",
                                                     isSelected
                                                         ? "bg-primary text-white"
-                                                        : "bg-primary-soft text-primary",
+                                                        : "bg-surface-subtle text-ink-muted group-hover:text-primary",
                                                 )}
                                                 aria-hidden="true"
                                             >
@@ -220,12 +242,9 @@ export function RolesPermissionsPage() {
                                                     )}
                                                 </div>
                                                 <p
-                                                    className="m-0 mt-0.5 line-clamp-1 text-[13px] leading-[16px] text-ink-muted"
+                                                    className="m-0 mt-0.5 text-[12px] leading-4 text-ink-muted"
                                                     title={role.description || undefined}
                                                 >
-                                                    {role.description || "No description"}
-                                                </p>
-                                                <p className="m-0 mt-0.5 text-[13px] text-ink-muted">
                                                     {role.usersCount ?? 0} user
                                                     {(role.usersCount ?? 0) === 1 ? "" : "s"} ·{" "}
                                                     {role.permissionsCount ?? 0} permissions
@@ -234,13 +253,33 @@ export function RolesPermissionsPage() {
 
                                             <ChevronRight
                                                 className={cn(
-                                                    "mt-1 h-4 w-4 shrink-0",
+                                                    "mt-1 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5",
                                                     isSelected ? "text-primary" : "text-ink-muted",
                                                 )}
                                                 strokeWidth={2}
                                                 aria-hidden="true"
                                             />
                                         </button>
+                                        {showDeleteIcon && (
+                                            <button
+                                                type="button"
+                                                aria-label={`Delete role ${role.name}`}
+                                                title={
+                                                    assignedUsers > 0
+                                                        ? `Reassign ${assignedUsers} user${assignedUsers === 1 ? "" : "s"} first`
+                                                        : `Delete role ${role.name}`
+                                                }
+                                                disabled={assignedUsers > 0}
+                                                onClick={(event) => {
+                                                    event.preventDefault();
+                                                    event.stopPropagation();
+                                                    setPendingDeleteRole(role);
+                                                }}
+                                                className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+                                            >
+                                                <Trash2 className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                                            </button>
+                                        )}
                                     </li>
                                 );
                             })}
@@ -283,6 +322,23 @@ export function RolesPermissionsPage() {
                     onCreated={handleCreated}
                 />
             )}
+
+            <ConfirmDialog
+                open={Boolean(pendingDeleteRole)}
+                title="Delete role"
+                description="Roles assigned to team members cannot be deleted."
+                confirmLabel="Delete role"
+                loading={deletingRole}
+                onClose={() => setPendingDeleteRole(null)}
+                onConfirm={handleConfirmDeleteRole}
+            >
+                <p className="m-0">
+                    Delete{" "}
+                    <strong className="text-ink">{pendingDeleteRole?.name}</strong>?
+                    This removes the role and its permission assignments. This cannot
+                    be undone.
+                </p>
+            </ConfirmDialog>
         </div>
     );
 }

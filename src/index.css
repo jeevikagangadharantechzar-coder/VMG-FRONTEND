@@ -140,3 +140,25 @@ h2 {
         opacity: 1;
     }
 }
+
+/* Dashboard sections fade/slide in once on load (stagger via animation-delay). */
+@keyframes dash-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dash-enter {
+    animation: dash-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dash-enter {
+        animation: none;
+    }
+}

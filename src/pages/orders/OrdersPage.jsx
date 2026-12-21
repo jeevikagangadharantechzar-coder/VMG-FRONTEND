@@ -1,9 +1,8 @@
 import { Download, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { listCustomers } from "../../api/customersApi";
-import { NewOrderDialog } from "../../components/orders/NewOrderDialog";
+import { useNavigate } from "react-router-dom";
+import { customersApi } from "../../api/customersApi";
 import { OrdersTable } from "../../components/orders/OrdersTable";
 import { OrdersTabs } from "../../components/orders/OrdersTabs";
 import { OrdersToolbar } from "../../components/orders/OrdersToolbar";
@@ -16,7 +15,6 @@ import { ORDER_TABS } from "../../data/ordersData";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { usePermissions } from "../../hooks/usePermissions";
 import {
-    bumpRefreshKey,
     fetchOrders,
     resetFilters,
     selectOrders,
@@ -33,7 +31,6 @@ const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
 export function OrdersPage() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
     const { can } = usePermissions();
     const canCreateOrder = can("bookings.create");
     const {
@@ -49,15 +46,13 @@ export function OrdersPage() {
         refreshKey,
     } = useSelector(selectOrders);
 
-    // "/orders?new=1" opens the new-order dialog (used from the review screen).
-    const [newOrderOpen, setNewOrderOpen] = useState(searchParams.get("new") === "1");
     // Customer dropdown options come from ACTIVE customers (O3 requires an
     // active customerId); falls back to customers on the current page.
     const [customerOptions, setCustomerOptions] = useState([]);
 
     useEffect(() => {
         let cancelled = false;
-        listCustomers({ page: 1, limit: 100, status: "ACTIVE" })
+        customersApi.listCustomers({ page: 1, limit: 100, status: "ACTIVE" })
             .then(({ items }) => {
                 if (cancelled) return;
                 setCustomerOptions(
@@ -74,17 +69,6 @@ export function OrdersPage() {
             cancelled = true;
         };
     }, [refreshKey]);
-
-    const closeNewOrder = () => {
-        setNewOrderOpen(false);
-
-        if (searchParams.has("new")) {
-            const next = new URLSearchParams(searchParams);
-            next.delete("new");
-            next.delete("customerId");
-            setSearchParams(next, { replace: true });
-        }
-    };
 
     // Debounce keystrokes so each pause fetches once, not per character.
     const debouncedSearch = useDebouncedValue(search);
@@ -156,7 +140,7 @@ export function OrdersPage() {
                             Export
                         </Button>
                         {canCreateOrder && (
-                            <Button size="sm" onClick={() => setNewOrderOpen(true)}>
+                            <Button size="sm" onClick={() => navigate("/orders/new")}>
                                 <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
                                 New trip
                             </Button>
@@ -215,16 +199,6 @@ export function OrdersPage() {
                     </div>
                 </Card>
             </div>
-
-            <NewOrderDialog
-                open={newOrderOpen}
-                initialCustomerId={searchParams.get("customerId")}
-                onClose={closeNewOrder}
-                onCreated={(id) => {
-                    dispatch(bumpRefreshKey());
-                    navigate(`/orders/${id}`);
-                }}
-            />
         </div>
     );
 }

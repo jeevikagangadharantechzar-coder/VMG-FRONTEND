@@ -2,8 +2,8 @@ import { UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSelector } from "react-redux";
-import { listUsers } from "../../../api/usersApi";
-import { listRoles } from "../../../api/rolesApi";
+import { usersApi } from "../../../api/usersApi";
+import { rolesApi } from "../../../api/rolesApi";
 import { usePermissions } from "../../../hooks/usePermissions";
 import { selectUser } from "../../../store/slices/authSlice";
 import { getSetting, toNumber } from "../../../utils/settings";
@@ -81,7 +81,7 @@ export function UsersRolesTab({ settings, settingsLoading, onSaveSettings }) {
         if (!canViewRoles) return undefined;
 
         let active = true;
-        listRoles({ limit: 100 })
+        rolesApi.listRoles({ limit: 100 })
             .then(({ items }) => {
                 if (!active) return;
                 setRoles(items);
@@ -105,7 +105,7 @@ export function UsersRolesTab({ settings, settingsLoading, onSaveSettings }) {
         if (!canViewUsers) return undefined;
 
         let active = true;
-        listUsers({ page, limit: PAGE_SIZE })
+        usersApi.listUsers({ page, limit: PAGE_SIZE })
             .then(({ items, meta: pageMeta }) => {
                 if (!active) return;
                 setUsers(items);

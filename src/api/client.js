@@ -1,6 +1,6 @@
 import { getStoredToken } from "../utils/authStorage";
 
-const API_BASE_URL = (
+export const API_BASE_URL = (
     import.meta.env.VITE_API_BASE_URL ?? "/api"
 ).replace(/\/$/, "");
 
@@ -16,12 +16,11 @@ export class ApiError extends Error {
 
 let unauthorizedHandler = null;
 
-// Allows the app shell to react to an expired/invalid session (e.g. redirect to login)
 export function setUnauthorizedHandler(handler) {
     unauthorizedHandler = handler;
 }
 
-// Thin fetch wrapper for the VMG API
+const inflightGetRequests = new Map();
 
 export async function apiClient(path, options = {}) {
     const {
@@ -36,37 +35,62 @@ export async function apiClient(path, options = {}) {
     const token = auth ? getStoredToken() : null;
     const hasBody = body !== undefined;
 
-    let response;
-    try {
-        response = await fetch(`${API_BASE_URL}${path}`, {
-            ...rest,
-            method,
-            headers: {
-                ...(hasBody ? { "Content-Type": "application/json" } : {}),
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                ...headers,
-            },
-            ...(hasBody
-                ? { body: typeof body === "string" ? body : JSON.stringify(body) }
-                : {}),
-        });
-    } catch (error) {
-        throw new ApiError(
-            "Cannot reach the server. Check your connection and try again.",
-            { cause: error },
-        );
+    const dedupeKey =
+        method === "GET" &&
+            !hasBody &&
+            Object.keys(headers).length === 0 &&
+            Object.keys(rest).length === 0
+            ? `${method} ${path} ${token ?? ""}`
+            : null;
+    if (dedupeKey && inflightGetRequests.has(dedupeKey)) {
+        return inflightGetRequests.get(dedupeKey);
     }
 
-    const payload =
-        response.status === 204 ? null : await response.json().catch(() => null);
+    const requestPromise = (async () => {
+        let response;
+        try {
+            response = await fetch(`${API_BASE_URL}${path}`, {
+                ...rest,
+                method,
+                headers: {
+                    ...(hasBody ? { "Content-Type": "application/json" } : {}),
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    ...headers,
+                },
+                ...(hasBody
+                    ? { body: typeof body === "string" ? body : JSON.stringify(body) }
+                    : {}),
+            });
+        } catch (error) {
+            throw new ApiError(
+                "Cannot reach the server. Check your connection and try again.",
+                { cause: error },
+            );
+        }
 
-    if (!response.ok) {
-        if (response.status === 401 && !skipAuthRedirect) unauthorizedHandler?.();
-        throw new ApiError(
-            payload?.message || `Request failed with status ${response.status}`,
-            { status: response.status, errors: payload?.errors },
-        );
+        const payload =
+            response.status === 204 ? null : await response.json().catch(() => null);
+
+        if (!response.ok) {
+            if (response.status === 401 && !skipAuthRedirect) unauthorizedHandler?.();
+            throw new ApiError(
+                payload?.message || `Request failed with status ${response.status}`,
+                { status: response.status, errors: payload?.errors },
+            );
+        }
+
+        return payload;
+    })();
+
+    if (dedupeKey) {
+        inflightGetRequests.set(dedupeKey, requestPromise);
+        const cleanup = () => {
+            if (inflightGetRequests.get(dedupeKey) === requestPromise) {
+                inflightGetRequests.delete(dedupeKey);
+            }
+        };
+        requestPromise.then(cleanup, cleanup);
     }
 
-    return payload;
+    return requestPromise;
 }

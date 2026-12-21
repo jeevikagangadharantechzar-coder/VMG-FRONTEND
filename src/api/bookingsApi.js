@@ -220,99 +220,94 @@ export function toBookingBody({ loadingAt, routes, tonnage, goodsType, manpower,
 
 /* ---------- Endpoints (O1–O9) ---------- */
 
-// O1: GET /api/bookings?status=&customerId=&driverId=&source=&from=&to=&search=&page=&limit=
-// `status` accepts a comma list (e.g. "ACCEPTED,IN_TRANSIT"). meta carries
-// total/page/limit/totalPages plus `counts` per backend status (tab badges).
-export async function listOrders({
-    page = 1,
-    limit = 10,
-    search,
-    status,
-    customerId,
-    driverId,
-    source,
-    from,
-    to,
-    sortBy,
-    sortOrder,
-} = {}) {
-    const response = await apiClient(
-        `/bookings${toQuery({ page, limit, search, status, customerId, driverId, source, from, to, sortBy, sortOrder })}`,
-    );
-    return {
-        items: (response?.data ?? []).map(normalizeBooking),
-        meta: response?.meta ?? null,
-    };
-}
+export const bookingsApi = {
+    // O1: GET /api/bookings?status=&customerId=&driverId=&source=&from=&to=&search=&page=&limit=
+    // `status` accepts a comma list (e.g. "ACCEPTED,IN_TRANSIT"). meta carries
+    // total/page/limit/totalPages plus `counts` per backend status (tab badges).
+    listOrders: async ({
+        page = 1,
+        limit = 10,
+        search,
+        status,
+        customerId,
+        driverId,
+        source,
+        from,
+        to,
+        sortBy,
+        sortOrder,
+    } = {}) => {
+        const response = await apiClient(
+            `/bookings${toQuery({ page, limit, search, status, customerId, driverId, source, from, to, sortBy, sortOrder })}`,
+        );
+        return {
+            items: (response?.data ?? []).map(normalizeBooking),
+            meta: response?.meta ?? null,
+        };
+    },
 
-// O2: GET /api/bookings/:id (detail incl. routes + timeline)
-export async function getOrder(id) {
-    return normalizeBooking(await request(`/bookings/${id}`));
-}
+    // O2: GET /api/bookings/:id (detail incl. routes + timeline)
+    getOrder: async (id) =>
+        normalizeBooking(await request(`/bookings/${id}`)),
 
-// O3: POST /api/bookings — new order for an (ACTIVE) customer.
-// `payload` is built with toBookingBody() plus customerId; send tripType +
-// price together to create it straight away as CONFIRMED.
-export function createOrder(payload) {
-    return request("/bookings", { method: "POST", body: payload }).then(normalizeBooking);
-}
+    // O3: POST /api/bookings — new order for an (ACTIVE) customer.
+    // `payload` is built with toBookingBody() plus customerId; send tripType +
+    // price together to create it straight away as CONFIRMED.
+    createOrder: (payload) =>
+        request("/bookings", { method: "POST", body: payload }).then(normalizeBooking),
 
-// O4: PUT /api/bookings/:id — planner edit (routes/load/schedule/notes).
-export function updateOrder(id, payload) {
-    return request(`/bookings/${id}`, { method: "PUT", body: payload }).then(normalizeBooking);
-}
+    // O4: PUT /api/bookings/:id — planner edit (routes/load/schedule/notes).
+    updateOrder: (id, payload) =>
+        request(`/bookings/${id}`, { method: "PUT", body: payload }).then(normalizeBooking),
 
-// O5: POST /api/bookings/:id/confirm — price + trip type (permission trips.convert)
-export function confirmOrder(id, { tripType, price, plannerNote }) {
-    return request(`/bookings/${id}/confirm`, {
-        method: "POST",
-        body: {
-            tripType: TRIP_TYPE_TO_CODE[tripType] ?? tripType,
-            price: Number(price),
-            ...(plannerNote?.trim() ? { plannerNote: plannerNote.trim() } : {}),
-        },
-    }).then(normalizeBooking);
-}
+    // O5: POST /api/bookings/:id/confirm — price + trip type (permission trips.convert)
+    confirmOrder: (id, { tripType, price, plannerNote }) =>
+        request(`/bookings/${id}/confirm`, {
+            method: "POST",
+            body: {
+                tripType: TRIP_TYPE_TO_CODE[tripType] ?? tripType,
+                price: Number(price),
+                ...(plannerNote?.trim() ? { plannerNote: plannerNote.trim() } : {}),
+            },
+        }).then(normalizeBooking),
 
-// O6: POST /api/bookings/:id/assign — driver & truck (permission trips.assign)
-// The truck now comes from the Trucks master list: send `truckId`
-// (preferred). `truckNo` is still accepted as a fallback, but the number
-// must belong to an existing ACTIVE truck large enough for the load —
-// the backend answers "Truck not found. Add it under Trucks first"
-// otherwise. At least one of truckId / truckNo is required.
-export function assignOrder(id, { driverId, truckId, truckNo }) {
-    const body = { driverId: Number(driverId) };
-    if (truckId != null && truckId !== "") {
-        body.truckId = Number(truckId);
-    } else if (truckNo) {
-        body.truckNo = String(truckNo).trim().toUpperCase();
-    }
-    return request(`/bookings/${id}/assign`, {
-        method: "POST",
-        body,
-    }).then(normalizeBooking);
-}
+    // O6: POST /api/bookings/:id/assign — driver & truck (permission trips.assign)
+    // The truck now comes from the Trucks master list: send `truckId`
+    // (preferred). `truckNo` is still accepted as a fallback, but the number
+    // must belong to an existing ACTIVE truck large enough for the load —
+    // the backend answers "Truck not found. Add it under Trucks first"
+    // otherwise. At least one of truckId / truckNo is required.
+    assignOrder: (id, { driverId, truckId, truckNo }) => {
+        const body = { driverId: Number(driverId) };
+        if (truckId != null && truckId !== "") {
+            body.truckId = Number(truckId);
+        } else if (truckNo) {
+            body.truckNo = String(truckNo).trim().toUpperCase();
+        }
+        return request(`/bookings/${id}/assign`, {
+            method: "POST",
+            body,
+        }).then(normalizeBooking);
+    },
 
-// O7: POST /api/bookings/:id/reject — reason required (min 3 chars)
-export function rejectOrder(id, reason) {
-    return request(`/bookings/${id}/reject`, {
-        method: "POST",
-        body: { reason },
-    }).then(normalizeBooking);
-}
+    // O7: POST /api/bookings/:id/reject — reason required (min 3 chars)
+    rejectOrder: (id, reason) =>
+        request(`/bookings/${id}/reject`, {
+            method: "POST",
+            body: { reason },
+        }).then(normalizeBooking),
 
-// O8: POST /api/bookings/:id/cancel — admin cancel, reason required
-export function cancelOrder(id, reason) {
-    return request(`/bookings/${id}/cancel`, {
-        method: "POST",
-        body: { reason },
-    }).then(normalizeBooking);
-}
+    // O8: POST /api/bookings/:id/cancel — admin cancel, reason required
+    cancelOrder: (id, reason) =>
+        request(`/bookings/${id}/cancel`, {
+            method: "POST",
+            body: { reason },
+        }).then(normalizeBooking),
 
-// O9: POST /api/bookings/:id/complete — close a delivered trip (POD checked)
-export function completeOrder(id, note) {
-    return request(`/bookings/${id}/complete`, {
-        method: "POST",
-        body: note?.trim() ? { note: note.trim() } : {},
-    }).then(normalizeBooking);
-}
+    // O9: POST /api/bookings/:id/complete — close a delivered trip (POD checked)
+    completeOrder: (id, note) =>
+        request(`/bookings/${id}/complete`, {
+            method: "POST",
+            body: note?.trim() ? { note: note.trim() } : {},
+        }).then(normalizeBooking),
+};

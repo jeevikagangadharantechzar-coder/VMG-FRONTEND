@@ -1,20 +1,17 @@
 import { Building2, Upload, User, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ContactSection } from "../../components/customers/create/ContactSection";
 import { CustomerSectionCard } from "../../components/customers/detail/CustomerSectionCard";
 import { SelectField } from "../../components/settings/shared/SelectField";
 import { Alert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
+import { PasswordField } from "../../components/ui/PasswordField";
+import { PasswordRequirements } from "../../components/ui/PasswordRequirements";
 import { TextField } from "../../components/ui/TextField";
+import { usePasswordPolicy } from "../../hooks/usePasswordPolicy";
 import { ToggleSwitch } from "../../components/ui/ToggleSwitch";
-import {
-    createCustomer,
-    getCustomer,
-    getRegistrationOptions,
-    updateCustomer,
-    updateCustomerProfilePicture,
-} from "../../api/customersApi";
+import { customersApi } from "../../api/customersApi";
 import { cn } from "../../utils/cn";
 import { resolveAssetUrl } from "../../utils/assetUrl";
 import {
@@ -46,8 +43,9 @@ const CUSTOMER_TYPES = [
 ];
 
 // One section per tab, so each step of the form is easy to handle on its own.
-// The customer-login and "Set by VMG" panels are intentionally not shown for
-// now — they can be added back as extra tabs later if needed.
+// Creating a customer ends with the Login tab (email + temporary password,
+// like adding a driver): the backend emails those credentials to the
+// customer. The "Set by VMG" panel is still not shown on this form.
 const COMPANY_TABS = [
     { id: "profile", label: "Company profile" },
     { id: "address", label: "Address & phone" },
@@ -61,6 +59,9 @@ const INDIVIDUAL_TABS = [
     { id: "profile", label: "Personal details" },
     { id: "address", label: "Address & phone" },
 ];
+
+// Create only: every admin-created customer gets sign-in credentials.
+const LOGIN_TAB = { id: "login", label: "Login" };
 
 const CONTACT_GROUPS = [
     { key: "operation", title: "Operation contacts", description: "Full name, mail, mobile, phone, ext, fax" },
@@ -76,6 +77,9 @@ function tabForErrorPath(path) {
     if (path.startsWith("contacts.operation.")) return "operation";
     if (path.startsWith("contacts.finance.")) return "finance";
     if (path.startsWith("contacts.pod.")) return "pod";
+    // Frontend login fields are "loginEmail"/"loginPassword*"; backend
+    // validation errors arrive as plain "email"/"password".
+    if (path === "email" || path === "password" || path.startsWith("login")) return "login";
     return "profile";
 }
 
@@ -101,21 +105,26 @@ function ToggleRow({ id, label, description, checked, onChange }) {
     );
 }
 
-// One form for both routes: /customers/new (create, POST) and
-// /customers/:customerId/edit (update, PUT /api/customers/:id). The edit
-// route prefills from GET /api/customers/:id and locks the customer type,
-// which the update API cannot change.
 export function AddCustomerPage() {
     const { customerId } = useParams();
     const isEdit = Boolean(customerId);
     const navigate = useNavigate();
+    const location = useLocation();
+
+    const returnTo = !isEdit ? location.state?.returnTo : undefined;
     const pictureInputRef = useRef(null);
     const formRef = useRef(null);
-    // The stored picture URL, so submit only calls the picture endpoint
-    // when the user actually picked a new image.
     const originalPictureRef = useRef("");
 
-    const [form, setForm] = useState(emptyCustomerForm);
+    const [form, setForm] = useState(() => {
+        const initial = emptyCustomerForm();
+        const prefillName = !customerId ? location.state?.prefillName?.trim() : "";
+        if (prefillName) {
+            initial.company.businessName = prefillName;
+            initial.personal.fullName = prefillName;
+        }
+        return initial;
+    });
     const [options, setOptions] = useState(FALLBACK_REGISTRATION_OPTIONS);
     const [errors, setErrors] = useState({});
     const [formError, setFormError] = useState("");
@@ -125,8 +134,13 @@ export function AddCustomerPage() {
     const [loadError, setLoadError] = useState("");
     const [customerCode, setCustomerCode] = useState("");
 
+    const policy = usePasswordPolicy();
     const isCompany = form.customerType === "COMPANY";
-    const tabs = isCompany ? COMPANY_TABS : INDIVIDUAL_TABS;
+    // Edit mode has no Login tab: login credentials are only set on create.
+    const tabs = [
+        ...(isCompany ? COMPANY_TABS : INDIVIDUAL_TABS),
+        ...(isEdit ? [] : [LOGIN_TAB]),
+    ];
     const activeTabIndex = Math.max(
         0,
         tabs.findIndex((tab) => tab.id === activeTab),
@@ -145,7 +159,7 @@ export function AddCustomerPage() {
         let cancelled = false;
         (async () => {
             try {
-                const data = await getCustomer(customerId);
+                const data = await customersApi.getCustomer(customerId);
                 if (cancelled) return;
                 setForm(customerToForm(data));
                 setCustomerCode(data?.customerCode ?? "");
@@ -168,7 +182,7 @@ export function AddCustomerPage() {
     // outside them), so load them and fall back to the seeded defaults.
     useEffect(() => {
         let cancelled = false;
-        getRegistrationOptions()
+        customersApi.getRegistrationOptions()
             .then((data) => {
                 if (cancelled || !data) return;
                 const next = normalizeRegistrationOptions(data);
@@ -257,7 +271,10 @@ export function AddCustomerPage() {
         updateTop("customerType", value);
         // If the open tab does not exist for this type (e.g. Billing for an
         // individual), fall back to the first tab.
-        const allowedTabs = value === "COMPANY" ? COMPANY_TABS : INDIVIDUAL_TABS;
+        const allowedTabs = [
+            ...(value === "COMPANY" ? COMPANY_TABS : INDIVIDUAL_TABS),
+            ...(isEdit ? [] : [LOGIN_TAB]),
+        ];
         if (!allowedTabs.some((tab) => tab.id === activeTab)) {
             setActiveTab(allowedTabs[0].id);
         }
@@ -271,7 +288,7 @@ export function AddCustomerPage() {
     // Continue moves to the next tab only after this tab's fields pass
     // validation; if there are errors, stay here and highlight them.
     const handleContinue = () => {
-        const fieldErrors = validateCustomerForm(form, { partial: isEdit });
+        const fieldErrors = validateCustomerForm(form, { partial: isEdit, passwordPolicy: policy });
         const currentTabHasError = Object.keys(fieldErrors).some(
             (path) => tabForErrorPath(path) === activeTab,
         );
@@ -313,7 +330,7 @@ export function AddCustomerPage() {
     const handleSubmit = async (event) => {
         event.preventDefault();
 
-        const fieldErrors = validateCustomerForm(form, { partial: isEdit });
+        const fieldErrors = validateCustomerForm(form, { partial: isEdit, passwordPolicy: policy });
         if (Object.keys(fieldErrors).length) {
             setErrors(fieldErrors);
             setFormError("Please fix the highlighted fields, then try again.");
@@ -327,7 +344,7 @@ export function AddCustomerPage() {
         try {
             if (isEdit) {
                 // C11: PUT /api/customers/:id with the partial update payload.
-                const updated = await updateCustomer(
+                const updated = await customersApi.updateCustomer(
                     customerId,
                     buildUpdateCustomerPayload(form),
                 );
@@ -339,7 +356,7 @@ export function AddCustomerPage() {
                     form.profilePicture !== originalPictureRef.current &&
                     form.profilePicture.startsWith("data:")
                 ) {
-                    await updateCustomerProfilePicture(customerId, form.profilePicture);
+                    await customersApi.updateCustomerProfilePicture(customerId, form.profilePicture);
                 }
                 navigate(`/customers/${customerId}`, {
                     state: {
@@ -348,15 +365,24 @@ export function AddCustomerPage() {
                     },
                 });
             } else {
-                const created = await createCustomer(buildCreateCustomerPayload(form));
-                const name = created?.displayName || "Customer";
-                const code = created?.customerCode ? ` Customer ID ${created.customerCode} assigned.` : "";
-                navigate("/customers", {
-                    state: {
-                        notice: `${name} created and active.${code}`,
-                        noticeTone: "success",
-                    },
-                });
+                const created = await customersApi.createCustomer(buildCreateCustomerPayload(form));
+                if (returnTo && created?.id) {
+                    // Back to the caller (New trip) with the new customer
+                    // preselected; replace so Back does not revisit the form.
+                    const separator = returnTo.includes("?") ? "&" : "?";
+                    navigate(`${returnTo}${separator}customerId=${created.id}`, { replace: true });
+                } else {
+                    const name = created?.displayName || "Customer";
+                    const code = created?.customerCode ? ` Customer ID ${created.customerCode} assigned.` : "";
+                    const loginEmail = form.loginEmail.trim();
+                    const credentials = loginEmail ? ` Login details will be emailed to ${loginEmail}.` : "";
+                    navigate("/customers", {
+                        state: {
+                            notice: `${name} created and active.${code}${credentials}`,
+                            noticeTone: "success",
+                        },
+                    });
+                }
             }
         } catch (error) {
             // Backend validation errors carry fields like "body.company.businessName".
@@ -374,7 +400,7 @@ export function AddCustomerPage() {
             }
             setFormError(
                 error?.message ||
-                    (isEdit ? "Unable to update this customer." : "Unable to create this customer."),
+                (isEdit ? "Unable to update this customer." : "Unable to create this customer."),
             );
             formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
         } finally {
@@ -478,7 +504,7 @@ export function AddCustomerPage() {
                     <p className="m-0 mt-1 max-w-3xl text-[12.5px] leading-5 text-ink-muted">
                         {isEdit
                             ? "Update the customer's details. Changes save straight away — no approval step."
-                            : "Customers added by admin are active straight away and get a Customer ID immediately — no approval step."}
+                            : "Customers added by admin are active straight away — they get a Customer ID and login details by email immediately, no approval step."}
                     </p>
                 </div>
             </div>
@@ -798,6 +824,58 @@ export function AddCustomerPage() {
                         ) : null,
                     )}
 
+                {/* Login details (create only) — emailed to the customer. */}
+                {!isEdit && activeTab === "login" && (
+                    <CustomerSectionCard
+                        title="Customer login"
+                        description="Sign-in details for the customer app"
+                    >
+                        <div className="flex flex-col gap-4">
+                            <div className={FIELD_GRID}>
+                                <TextField
+                                    id="add-login-email"
+                                    label="Email"
+                                    type="email"
+                                    placeholder="e.g. customer@example.com"
+                                    autoComplete="email"
+                                    value={form.loginEmail}
+                                    onChange={(event) => updateTop("loginEmail", event.target.value)}
+                                    error={errors.loginEmail ?? errors.email}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-3 rounded-lg border border-line-soft bg-surface-subtle p-3.5">
+                                <div className={FIELD_GRID}>
+                                    <PasswordField
+                                        id="add-login-password"
+                                        label="Temporary password"
+                                        value={form.loginPassword}
+                                        onChange={(event) => updateTop("loginPassword", event.target.value)}
+                                        error={errors.loginPassword ?? errors.password}
+                                        autoComplete="new-password"
+                                        placeholder="Create a password"
+                                    />
+                                    <PasswordField
+                                        id="add-login-password-confirm"
+                                        label="Confirm password"
+                                        value={form.loginPasswordConfirm}
+                                        onChange={(event) => updateTop("loginPasswordConfirm", event.target.value)}
+                                        error={errors.loginPasswordConfirm}
+                                        autoComplete="new-password"
+                                        placeholder="Repeat the password"
+                                    />
+                                </div>
+                                <PasswordRequirements password={form.loginPassword} policy={policy} />
+                                <p className="m-0 text-[13px] leading-4 text-ink-muted">
+                                    These login details are emailed to the customer when
+                                    the account is created. Make sure the email address
+                                    is correct, and ask the customer to change the
+                                    password after their first sign-in.
+                                </p>
+                            </div>
+                        </div>
+                    </CustomerSectionCard>
+                )}
+
                 {!isCompany && (
                     <Alert type="info">
                         Individuals are billed per trip (single invoice after each trip).
@@ -821,7 +899,7 @@ export function AddCustomerPage() {
                     )}
                     <Button
                         variant="secondary"
-                        to={isEdit ? `/customers/${customerId}` : "/customers"}
+                        to={isEdit ? `/customers/${customerId}` : (returnTo ?? "/customers")}
                     >
                         Cancel
                     </Button>

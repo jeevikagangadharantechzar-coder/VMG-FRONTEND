@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { MobileSidebar } from "../components/layout/MobileSidebar";
 import { Sidebar } from "../components/layout/Sidebar";
 import { Topbar } from "../components/layout/Topbar";
+import { NotificationsProvider } from "../notifications/NotificationsProvider";
 import { selectSidebarCollapsed } from "../store/slices/uiSlice";
 import { cn } from "../utils/cn";
 
@@ -10,6 +11,7 @@ export function AppLayout() {
     const collapsed = useSelector(selectSidebarCollapsed);
 
     return (
+        <NotificationsProvider>
         <div className="min-h-screen bg-surface-subtle text-ink">
             <Sidebar />
             <MobileSidebar />
@@ -37,5 +39,6 @@ export function AppLayout() {
                 </footer>
             </div>
         </div>
+        </NotificationsProvider>
     );
 }

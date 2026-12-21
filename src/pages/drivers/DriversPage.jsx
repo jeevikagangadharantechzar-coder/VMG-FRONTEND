@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { listDrivers } from "../../api/driversApi";
+import { driversApi } from "../../api/driversApi";
 import { DriverFormModal } from "../../components/drivers/DriverFormModal";
 import { DriversStats } from "../../components/drivers/DriversStats";
 import { DriversTable } from "../../components/drivers/DriversTable";
@@ -75,7 +75,7 @@ export function DriversPage() {
         (async () => {
             setLoading(true);
             try {
-                const { items, meta: metaData } = await listDrivers({
+                const { items, meta: metaData } = await driversApi.listDrivers({
                     page,
                     limit: pageSize,
                     search: searchQuery,

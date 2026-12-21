@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { cn } from "../../utils/cn";
 
 /**
@@ -14,6 +14,11 @@ import { cn } from "../../utils/cn";
  * when nothing is chosen) and onChange(nextValue) fires when an option
  * is picked, or with "" as soon as the typed text no longer matches the
  * current selection (so a stale selection is never submitted).
+ *
+ * When nothing matches, an optional `onEmptyAction(query)` renders an
+ * action row under the empty message (e.g. "+ Add customer") so the user
+ * can create the missing entry instead of hitting a dead end.
+ * `emptyActionLabel` accepts a string or a (trimmedQuery) => string fn.
  */
 export function SearchableSelect({
     id,
@@ -24,6 +29,8 @@ export function SearchableSelect({
     onChange,
     disabled = false,
     emptyMessage = "No options match your search.",
+    emptyActionLabel,
+    onEmptyAction,
     className = "",
 }) {
     const [open, setOpen] = useState(false);
@@ -113,6 +120,11 @@ export function SearchableSelect({
             if (option) {
                 event.preventDefault();
                 selectOption(option);
+            } else if (open && onEmptyAction) {
+                // No match to pick — Enter triggers the empty-state action
+                // (e.g. "Add customer") with the typed search text.
+                event.preventDefault();
+                onEmptyAction((query ?? "").trim());
             }
         } else if (event.key === "Escape") {
             // Stop the enclosing Modal's Escape handler from closing the
@@ -146,6 +158,11 @@ export function SearchableSelect({
     };
 
     const activeOption = open ? filteredOptions[activeIndex] : undefined;
+    const trimmedQuery = (query ?? "").trim();
+    const resolvedEmptyActionLabel =
+        typeof emptyActionLabel === "function"
+            ? emptyActionLabel(trimmedQuery)
+            : (emptyActionLabel ?? "Add new");
 
     return (
         <div className={cn("relative", className)} onBlur={handleBlur}>
@@ -196,6 +213,21 @@ export function SearchableSelect({
                     {filteredOptions.length === 0 ? (
                         <li className="px-3 py-2 text-[12px] text-ink-muted">
                             {emptyMessage}
+                            {onEmptyAction && (
+                                <button
+                                    type="button"
+                                    tabIndex={-1}
+                                    // mousedown fires before the input blur closes the list
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onClick={() => onEmptyAction(trimmedQuery)}
+                                    className="mt-1.5 flex w-full cursor-pointer items-center gap-1.5 rounded-control px-1 py-1 text-left text-[12px] font-semibold text-primary transition-colors hover:bg-primary-soft/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                                >
+                                    <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+                                    <span className="min-w-0 truncate">
+                                        {resolvedEmptyActionLabel}
+                                    </span>
+                                </button>
+                            )}
                         </li>
                     ) : (
                         filteredOptions.map((option, index) => (

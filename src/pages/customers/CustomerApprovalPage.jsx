@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApprovalCard } from "../../components/customers/approval/ApprovalCard";
 import { ApprovalDecisionDialog } from "../../components/customers/approval/ApprovalDecisionDialog";
@@ -8,11 +9,7 @@ import { PodSettingsCard } from "../../components/customers/approval/PodSettings
 import { VmgSettingsCard } from "../../components/customers/approval/VmgSettingsCard";
 import { Button } from "../../components/ui/Button";
 import { Pill } from "../../components/ui/Pill";
-import {
-    getCustomer,
-    approveCustomer,
-    rejectCustomer,
-} from "../../api/customersApi";
+import { customersApi } from "../../api/customersApi";
 
 const FIELD_GRID = "grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2";
 
@@ -67,6 +64,8 @@ function toApprovalCustomer(api) {
 
     return {
         displayName: api.displayName,
+        status: api.status ?? null,
+        customerCode: api.customerCode ?? null,
         // The detail API does not return the registration source/date source.
         registeredVia: "customer app",
         registeredAt: formatRegisteredAt(
@@ -169,7 +168,7 @@ export function CustomerApprovalPage() {
         (async () => {
             setLoading(true);
             try {
-                const data = await getCustomer(approvalId);
+                const data = await customersApi.getCustomer(approvalId);
                 if (cancelled) return;
                 setCustomer(data ? toApprovalCustomer(data) : null);
                 setSettings(data ? toSettings(data) : {});
@@ -212,6 +211,29 @@ export function CustomerApprovalPage() {
         );
     }
 
+    // Already decided (e.g. opened again from an old notification): don't show
+    // the pending form again — send them to the customer record instead.
+    if (customer.status && customer.status !== "PENDING_APPROVAL") {
+        return (
+            <div className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
+                <h1 className="m-0 text-[22px] font-bold text-ink">
+                    Already reviewed
+                </h1>
+                <p className="m-0 mt-1.5 text-[13px] text-ink-muted">
+                    {customer.displayName} is already {customer.status.toLowerCase().replace("_", " ")}
+                    {customer.customerCode ? ` (Customer ID ${customer.customerCode})` : ""}.
+                    This registration no longer needs approval.
+                </p>
+                <div className="mt-4 flex gap-2">
+                    <Button to={`/customers/${approvalId}`}>View customer</Button>
+                    <Button to="/customers" variant="soft">
+                        Back to customers
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
     const updateSetting = (key, value) => {
         setSettings((current) => ({ ...current, [key]: value }));
     };
@@ -224,7 +246,7 @@ export function CustomerApprovalPage() {
             let assignedCustomerId = settings.customerId;
             if (action === "approve") {
                 // C14: approve with the "Set by VMG" panel.
-                const approved = await approveCustomer(
+                const approved = await customersApi.approveCustomer(
                     approvalId,
                     toApprovePayload(settings),
                 );
@@ -232,7 +254,7 @@ export function CustomerApprovalPage() {
                     approved?.customerCode ?? assignedCustomerId;
             } else if (action === "reject") {
                 // C13: reject with a reason (customer is emailed + can resubmit).
-                await rejectCustomer(approvalId, reason);
+                await customersApi.rejectCustomer(approvalId, reason);
             }
             // "changes": there is no backend endpoint for request-changes,
             // so this keeps the previous notice-only flow for now.
@@ -248,6 +270,7 @@ export function CustomerApprovalPage() {
         } catch (error) {
             console.error(`Failed to ${action} customer:`, error);
             setAction(null);
+            toast.error(error?.message || `Could not ${action} this customer. Please try again.`);
         }
     };
 

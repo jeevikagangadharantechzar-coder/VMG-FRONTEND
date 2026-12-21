@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import * as bookingsApi from "../../api/bookingsApi";
+import { bookingsApi } from "../../api/bookingsApi";
 import { tabStatusParam } from "../../data/ordersData";
 
 // Orders list state for the planner screen (O1). The page, search and

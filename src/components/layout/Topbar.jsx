@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, CircleHelp, Menu } from "lucide-react";
+import { CalendarDays, CircleHelp, Menu } from "lucide-react";
 import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +10,7 @@ import {
 import { toggleMobileSidebar } from "../../store/slices/uiSlice";
 import { formatHeaderDate } from "../../utils/date";
 import { IconButton } from "../ui/IconButton";
+import { NotificationBell } from "../notifications/NotificationBell";
 import { TopbarSearch } from "./TopbarSearch";
 
 const ICON_BUTTON_CLASS =
@@ -57,17 +58,7 @@ export function Topbar() {
                     {formatHeaderDate()}
                 </span>
 
-                <button
-                    type="button"
-                    className={ICON_BUTTON_CLASS}
-                    aria-label="Notifications (3 unread)"
-                >
-                    <Bell className="h-[17px] w-[17px]" strokeWidth={1.9} aria-hidden="true" />
-                    <span
-                        className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-danger ring-2 ring-surface"
-                        aria-hidden="true"
-                    />
-                </button>
+                <NotificationBell />
 
                 <button type="button" className={ICON_BUTTON_CLASS} aria-label="Help and support">
                     <CircleHelp

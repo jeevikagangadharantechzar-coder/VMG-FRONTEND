@@ -1,8 +1,4 @@
-// Add/edit-customer form: initial state, payload builders and client
-// validation for POST /api/customers (backend C10, `adminCreate`) and
-// PUT /api/customers/:id (backend C11, `update` — partial groups).
-// Field rules mirror the backend zod schemas so most requests that pass
-// here also pass server-side; the server stays the source of truth.
+import { isPasswordValid } from "./passwordPolicy";
 import { isValidEmail } from "./validators";
 
 const PHONE_PATTERN = /^[+0-9\s-]{6,20}$/;
@@ -70,7 +66,6 @@ export function emptyCustomerForm() {
             finance: blankContactGroup(),
             pod: blankContactGroup(),
         },
-        createLogin: false,
         loginEmail: "",
         loginPassword: "",
         loginPasswordConfirm: "",
@@ -89,12 +84,6 @@ export function emptyCustomerForm() {
     };
 }
 
-/**
- * Dropdown lists seeded by the backend (customer.constant.js CUSTOMER_SETTINGS).
- * Used until GET /customers/registration-options resolves (or if it fails),
- * so the selects are never empty and their values stay within the lists the
- * backend validates against.
- */
 export const FALLBACK_REGISTRATION_OPTIONS = {
     currencies: [{ value: "MYR", label: "MYR - Malaysian Ringgit" }],
     creditTermsDays: [0, 7, 14, 30, 45, 60, 90].map((days) => ({
@@ -293,10 +282,13 @@ export function buildCreateCustomerPayload(form) {
         payload.profilePicture = form.profilePicture;
     }
 
-    // No customer login and no "Set by VMG" fields are sent for now (the
-    // form no longer shows those panels): the backend creates the customer
-    // ACTIVE without sign-in access and applies its VMG defaults
-    // (POD hours / invoice prefix from settings) where configured.
+    // Login is required on admin create (like adding a driver): the backend
+    // creates the customer's sign-in from email + password and emails those
+    // credentials to the customer. No "Set by VMG" fields are sent — the
+    // backend applies its VMG defaults (POD hours / invoice prefix from
+    // settings) where configured.
+    payload.email = trimmed(form.loginEmail);
+    payload.password = form.loginPassword ?? "";
 
     return payload;
 }
@@ -389,6 +381,10 @@ export function customerToForm(api) {
         };
     }
 
+    // Existing login (shown read-only in edit mode via api.login.email;
+    // individuals also expose it as personal.email).
+    form.loginEmail = str(api.login?.email ?? api.personal?.email);
+
     const vmg = api.vmg ?? {};
     form.vmg = {
         customerCategory: str(vmg.customerCategory),
@@ -420,6 +416,10 @@ export function buildUpdateCustomerPayload(form) {
     const payload = buildCreateCustomerPayload(form);
     delete payload.customerType;
     delete payload.profilePicture;
+    // The update API is strict and does not accept login credentials:
+    // a customer's login email/password are not changed from this form.
+    delete payload.email;
+    delete payload.password;
 
     if (payload.contacts) {
         payload.contacts = Object.fromEntries(
@@ -444,7 +444,7 @@ export function buildUpdateCustomerPayload(form) {
  * required and any filled field is format-checked, but fields the stored
  * customer never had are not demanded just to save an unrelated change.
  */
-export function validateCustomerForm(form, { partial = false } = {}) {
+export function validateCustomerForm(form, { partial = false, passwordPolicy } = {}) {
     const errors = {};
     const required = (path, value, label) => {
         if (!trimmed(value)) errors[path] = `${label} is required.`;
@@ -524,6 +524,21 @@ export function validateCustomerForm(form, { partial = false } = {}) {
                     phoneField,
                 });
             }
+        }
+    }
+
+    // Login is required when creating a customer (not in edit mode, where
+    // the login tab is not shown and credentials are never sent). Checked
+    // last so submit jumps to the earliest tab with an error.
+    if (!partial) {
+        emailField("loginEmail", form.loginEmail, "Email");
+        if (!trimmed(form.loginPassword)) {
+            errors.loginPassword = "Password is required.";
+        } else if (!isPasswordValid(form.loginPassword, passwordPolicy)) {
+            errors.loginPassword = "The password does not meet the password policy.";
+        }
+        if ((form.loginPassword ?? "") !== (form.loginPasswordConfirm ?? "")) {
+            errors.loginPasswordConfirm = "Passwords do not match.";
         }
     }
 

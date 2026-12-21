@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { assignOrder, getOrder, listOrders } from "../../api/bookingsApi";
-import { listAssignableDrivers, listDrivers } from "../../api/driversApi";
-import { listTrucks } from "../../api/trucksApi";
+import { bookingsApi } from "../../api/bookingsApi";
+import { driversApi } from "../../api/driversApi";
+import { trucksApi } from "../../api/trucksApi";
 import { AssignTripDrawer } from "../../components/dispatch/AssignTripDrawer";
 import { DispatchTable } from "../../components/dispatch/DispatchTable";
 import { DispatchTabs } from "../../components/dispatch/DispatchTabs";
@@ -77,11 +77,11 @@ export function DispatchPage() {
                 // admin list shape if that endpoint is unavailable. Trucks
                 // come from the Trucks master list (GET /trucks).
                 const [bookingsResult, driversResult, trucksResult] = await Promise.all([
-                    listOrders({ status: QUEUE_STATUSES, page: 1, limit: 100 }),
-                    listAssignableDrivers({ limit: 100 })
-                        .catch(() => listDrivers({ status: "ACTIVE", limit: 100 }))
+                    bookingsApi.listOrders({ status: QUEUE_STATUSES, page: 1, limit: 100 }),
+                    driversApi.listAssignableDrivers({ limit: 100 })
+                        .catch(() => driversApi.listDrivers({ status: "ACTIVE", limit: 100 }))
                         .catch(() => ({ items: [] })),
-                    listTrucks({ limit: 100 }).catch(() => ({ items: [] })),
+                    trucksApi.listTrucks({ limit: 100 }).catch(() => ({ items: [] })),
                 ]);
                 const bookings = bookingsResult.items ?? [];
 
@@ -93,7 +93,7 @@ export function DispatchPage() {
                 const confirmed = bookings.filter((b) => b.apiStatus === "CONFIRMED");
                 const declines = new Map();
                 const details = await Promise.allSettled(
-                    confirmed.map((booking) => getOrder(booking.bookingId)),
+                    confirmed.map((booking) => bookingsApi.getOrder(booking.bookingId)),
                 );
                 details.forEach((result, index) => {
                     if (result.status !== "fulfilled") return;
@@ -185,7 +185,7 @@ export function DispatchPage() {
 
         setSending(true);
         try {
-            const result = await assignOrder(trip.bookingId, { driverId, truckId, truckNo: truck });
+            const result = await bookingsApi.assignOrder(trip.bookingId, { driverId, truckId, truckNo: truck });
             const updated = toDispatchTrip(result);
             setTrips((current) =>
                 current.map((item) =>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getPasswordPolicy } from "../api/settingsApi";
+import { settingsApi } from "../api/settingsApi";
 import { DEFAULT_PASSWORD_POLICY, normalizePasswordPolicy } from "../utils/passwordPolicy";
 
 export function usePasswordPolicy() {
@@ -8,7 +8,7 @@ export function usePasswordPolicy() {
     useEffect(() => {
         let active = true;
 
-        getPasswordPolicy()
+        settingsApi.getPasswordPolicy()
             .then((data) => {
                 if (active) setPolicy(normalizePasswordPolicy(data));
             })
