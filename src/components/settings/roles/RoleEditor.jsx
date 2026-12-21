@@ -1,8 +1,8 @@
 import { Save, ShieldCheck, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { getRole, deleteRole, setRolePermissions, updateRole } from "../../../api/rolesApi";
-import { listPermissions } from "../../../api/permissionsApi";
+import { rolesApi } from "../../../api/rolesApi";
+import { permissionsApi } from "../../../api/permissionsApi";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
@@ -11,6 +11,7 @@ import { StatusBadge } from "../../ui/StatusBadge";
 import { TextField } from "../../ui/TextField";
 import { ToggleSwitch } from "../../ui/ToggleSwitch";
 import { PermissionMatrix } from "./PermissionMatrix";
+import { cn } from "../../../utils/cn";
 import { SettingsCard } from "../cards/SettingsCard";
 
 export function RoleEditor({
@@ -59,12 +60,12 @@ export function RoleEditor({
             setGroupsError("");
             setActionError("");
                 try {
-                const roleDetail = await getRole(role.id);
+                const roleDetail = await rolesApi.getRole(role.id);
                 if (!active) return;
                 syncFromDetail(roleDetail);
 
                 try {
-                    const permissionGroups = await listPermissions({ grouped: true });
+                    const permissionGroups = await permissionsApi.listPermissions({ grouped: true });
                     if (active) setGroups(permissionGroups);
                 } catch (requestError) {
                     if (active) {
@@ -173,7 +174,7 @@ export function RoleEditor({
         setSavingDetails(true);
         setActionError("");
         try {
-            const updated = await updateRole(role.id, {
+            const updated = await rolesApi.updateRole(role.id, {
                 name: form.name.trim(),
                 description: form.description.trim() || null,
                 isActive: isSuperAdmin ? true : form.isActive,
@@ -192,7 +193,7 @@ export function RoleEditor({
         setSavingPermissions(true);
         setActionError("");
         try {
-            const updated = await setRolePermissions(role.id, [...selectedKeys]);
+            const updated = await rolesApi.setRolePermissions(role.id, [...selectedKeys]);
             syncFromDetail(updated);
             onRoleChanged?.(updated);
             toast.success("Role permissions saved.");
@@ -209,7 +210,7 @@ export function RoleEditor({
         setDeleting(true);
         setActionError("");
         try {
-            await deleteRole(role.id);
+            await rolesApi.deleteRole(role.id);
             setDeleteOpen(false);
             onRoleDeleted?.(role);
         } catch (requestError) {
@@ -228,7 +229,13 @@ export function RoleEditor({
     return (
         <div className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
+                <span
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-white shadow-sm"
+                    aria-hidden="true"
+                >
+                    <ShieldCheck className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                         <h2 className="m-0 text-[20px] leading-7 font-bold tracking-[-0.02em] text-ink">
                             {displayName}
@@ -240,7 +247,7 @@ export function RoleEditor({
                     </div>
                     <p className="m-0 mt-0.5 text-[13px] text-ink-muted">
                         Slug <code className="text-ink-soft">{detail?.slug ?? role.slug}</code>{" "}
-                        Â· {usersCount} team member{usersCount === 1 ? "" : "s"} Â·{" "}
+                        · {usersCount} team member{usersCount === 1 ? "" : "s"} ·{" "}
                         {permissionsCount} permission{permissionsCount === 1 ? "" : "s"}
                     </p>
                 </div>
@@ -260,66 +267,60 @@ export function RoleEditor({
                 <>
                     <SettingsCard
                         title="Role details"
-                        description="Name, description and availability of this access profile."
+                        description="Name, description and whether this role can be assigned."
                     >
                         {loading ? (
-                            <LoadingBlock label="Loading roleâ€¦" />
+                            <LoadingBlock label="Loading role…" />
                         ) : (
                             <>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <TextField
-                                        id="role-detail-name"
-                                        label="Role name"
-                                        value={form.name}
-                                        onChange={(event) => update("name", event.target.value)}
-                                        disabled={!canUpdate}
-                                    />
-                                    <TextField
-                                        id="role-detail-slug"
-                                        label="Slug"
-                                        value={detail?.slug ?? role.slug ?? ""}
-                                        disabled
-                                        readOnly
-                                        hint="Generated by the API from the role name."
-                                    />
-                                    <div className="flex flex-col gap-1.5 sm:col-span-2">
-                                        <label
-                                            htmlFor="role-detail-description"
-                                            className="text-[13px] leading-[18px] font-semibold text-ink-soft"
-                                        >
-                                            Description
-                                        </label>
-                                        <textarea
-                                            id="role-detail-description"
-                                            rows={1}
-                                            value={form.description}
-                                            onChange={(event) =>
-                                                update("description", event.target.value)
-                                            }
-                                            placeholder="What is this role responsible for?"
+                                <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                                    <div className="min-w-[200px] flex-1">
+                                        <TextField
+                                            id="role-detail-name"
+                                            label="Role name"
+                                            value={form.name}
+                                            onChange={(event) => update("name", event.target.value)}
                                             disabled={!canUpdate}
-                                            className="w-full resize-y rounded-control border border-line bg-surface px-3 py-2 text-[13px] leading-5 text-ink placeholder:text-ink-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted"
+                                        />
+                                    </div>
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="min-w-0">
+                                            <p className="m-0 text-[13px] leading-[18px] font-semibold text-ink">
+                                                Active
+                                            </p>
+                                            <p className="m-0 text-[11.5px] leading-4 text-ink-muted">
+                                                {isSuperAdmin
+                                                    ? "Super Admin cannot be disabled."
+                                                    : "Inactive roles cannot be assigned."}
+                                            </p>
+                                        </div>
+                                        <ToggleSwitch
+                                            id="role-detail-active"
+                                            label="Role is active"
+                                            checked={form.isActive}
+                                            onChange={(value) => update("isActive", value)}
+                                            disabled={loading || !canUpdate || isSuperAdmin}
                                         />
                                     </div>
                                 </div>
 
-                                <div className="mt-3 flex items-center justify-between gap-4 rounded-lg border border-line-soft bg-surface-subtle px-3 py-2.5">
-                                    <div className="min-w-0">
-                                        <p className="m-0 text-[13px] font-semibold text-ink">
-                                            Role is active
-                                        </p>
-                                        <p className="m-0 mt-0.5 text-[13px] leading-[18px] text-ink-muted">
-                                            {isSuperAdmin
-                                                ? "The Super Admin role cannot be disabled."
-                                                : "Inactive roles cannot be assigned to new team members."}
-                                        </p>
-                                    </div>
-                                    <ToggleSwitch
-                                        id="role-detail-active"
-                                        label="Role is active"
-                                        checked={form.isActive}
-                                        onChange={(value) => update("isActive", value)}
-                                        disabled={loading || !canUpdate || isSuperAdmin}
+                                <div className="mt-3 flex flex-col gap-1.5">
+                                    <label
+                                        htmlFor="role-detail-description"
+                                        className="text-[13px] leading-[18px] font-semibold text-ink-soft"
+                                    >
+                                        Description
+                                    </label>
+                                    <textarea
+                                        id="role-detail-description"
+                                        rows={2}
+                                        value={form.description}
+                                        onChange={(event) =>
+                                            update("description", event.target.value)
+                                        }
+                                        placeholder="What is this role responsible for?"
+                                        disabled={!canUpdate}
+                                        className="w-full resize-y rounded-control border border-line bg-surface px-3 py-2 text-[13px] leading-5 text-ink placeholder:text-ink-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted"
                                     />
                                 </div>
 
@@ -334,11 +335,11 @@ export function RoleEditor({
                                                 <Trash2 className="h-3.5 w-3.5" strokeWidth={2.2} />
                                                 Delete role
                                             </Button>
-                                        ) : (
+                                        ) : isSystem ? (
                                             <p className="m-0 text-[13px] text-ink-muted">
                                                 System roles cannot be deleted.
                                             </p>
-                                        )}
+                                        ) : null}
                                     </div>
 
                                     <div className="flex items-center gap-2">
@@ -364,11 +365,11 @@ export function RoleEditor({
 
                     <SettingsCard
                         title="Permissions"
-                        description="Choose exactly what this role can view and change."
+                        description="Choose what this role can view and change."
                         bodyClassName="p-0"
                     >
                         {loading ? (
-                            <LoadingBlock label="Loading permissionsâ€¦" />
+                            <LoadingBlock label="Loading permissions…" />
                         ) : isSuperAdmin ? (
                             <div className="px-5 py-4">
                                 <div className="flex items-start gap-3 rounded-lg border border-info-border bg-info-soft px-3.5 py-3">
@@ -403,8 +404,21 @@ export function RoleEditor({
                                     onClear={clearAll}
                                     disabled={!canUpdate}
                                 />
-                                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-2.5">
-                                    <p className="m-0 text-[13px] text-ink-muted">
+                                <div
+                                    className={cn(
+                                        "flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 transition-colors",
+                                        permissionsDirty
+                                            ? "border-warning-border bg-warning-soft"
+                                            : "border-line-soft",
+                                    )}
+                                >
+                                    <p className="m-0 flex items-center gap-2 text-[13px] text-ink-muted">
+                                        {permissionsDirty && (
+                                            <span
+                                                className="h-2 w-2 shrink-0 rounded-full bg-warning"
+                                                aria-hidden="true"
+                                            />
+                                        )}
                                         {permissionsDirty
                                             ? "Permission changes are not saved yet."
                                             : "Permissions are up to date."}
@@ -439,6 +453,7 @@ export function RoleEditor({
                     removes the role and its permission assignments.
                 </p>
             </ConfirmDialog>
+
         </div>
     );
 }

@@ -1,4 +1,4 @@
-// Builds a query string, skipping empty values and the "all" sentinel
+// skipping empty values and the "all" sentinel
 export function toQuery(params = {}) {
     const search = new URLSearchParams();
 

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createSetting, getGroupedSettings, getSettings, updateSettings, } from "../api/settingsApi";
+import { settingsApi } from "../api/settingsApi";
 import { SETTINGS_META, settingValueType } from "../utils/settings";
 
 async function fetchSettings() {
     const [grouped, settingRows] = await Promise.all([
-        getGroupedSettings(),
-        getSettings(),
+        settingsApi.getGroupedSettings(),
+        settingsApi.getSettings(),
     ]);
 
     const values = {};
@@ -70,7 +70,7 @@ export function useSettings() {
                     label: key,
                 };
                 try {
-                    await createSetting({
+                    await settingsApi.createSetting({
                         key,
                         value: updates[key],
                         type: settingValueType(updates[key]),
@@ -83,7 +83,7 @@ export function useSettings() {
                 }
             }
 
-            await updateSettings(updates);
+            await settingsApi.updateSettings(updates);
             apply(await fetchSettings());
         },
         [apply],

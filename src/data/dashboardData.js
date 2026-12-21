@@ -17,6 +17,7 @@ export const DASHBOARD_STATS = [
         note: "2 new since 9:00 AM",
         icon: ClipboardList,
         tone: "primary",
+        to: "/orders",
     },
     {
         id: "active-trips",
@@ -25,6 +26,7 @@ export const DASHBOARD_STATS = [
         note: "3 of 30 pickup · 11 in transit",
         icon: Route,
         tone: "primary",
+        to: "/dispatch",
     },
     {
         id: "pod-verify",
@@ -33,6 +35,7 @@ export const DASHBOARD_STATS = [
         note: "1 waiting for upload",
         icon: ClipboardCheck,
         tone: "primary",
+        to: "/pods",
     },
     {
         id: "ready-bill",
@@ -41,6 +44,7 @@ export const DASHBOARD_STATS = [
         note: "RM 16,420 unbilled",
         icon: ReceiptText,
         tone: "primary",
+        to: "/billing",
     },
     {
         id: "open-tickets",
@@ -49,6 +53,7 @@ export const DASHBOARD_STATS = [
         note: "1 truck breakdown",
         icon: Ticket,
         tone: "danger",
+        to: "/tickets",
     },
 ];
 
@@ -97,12 +102,12 @@ export const NEEDS_ACTION = [
 ];
 
 export const TRIPS_BY_STATUS = [
-    { label: "Under review", count: 6, tone: "review" },
-    { label: "Awaiting driver", count: 3, tone: "awaiting" },
-    { label: "Driver confirmed", count: 5, tone: "confirmed" },
-    { label: "In transit", count: 11, tone: "transit" },
-    { label: "POD pending", count: 4, tone: "pod" },
-    { label: "Completed today", count: 18, tone: "completed" },
+    { label: "Under review", count: 6, tone: "review", to: "/orders" },
+    { label: "Awaiting driver", count: 3, tone: "awaiting", to: "/dispatch" },
+    { label: "Driver confirmed", count: 5, tone: "confirmed", to: "/dispatch" },
+    { label: "In transit", count: 11, tone: "transit", to: "/tracking" },
+    { label: "POD pending", count: 4, tone: "pod", to: "/pods" },
+    { label: "Completed today", count: 18, tone: "completed", to: "/dispatch" },
 ];
 
 export const TODAYS_TRIPS = [

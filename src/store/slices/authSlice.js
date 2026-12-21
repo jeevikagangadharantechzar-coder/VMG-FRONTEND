@@ -1,19 +1,26 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import * as authApi from "../../api/authApi";
+import { authApi } from "../../api/authApi";
 import { clearStoredAuth, getStoredToken, readStoredAuth, saveStoredAuth, updateStoredAuth, } from "../../utils/authStorage";
 import { disablePush } from "../../utils/webPush";
+import { WEB_PANEL_ACCESS_MESSAGE, canAccessWebPanel } from "../../utils/webPanelAccess";
 
 const stored = readStoredAuth();
+
+// A persisted customer/driver session (saved before the web-panel
+// restriction existed) must not resurrect a blocked user on page load.
+const storedUserIsBlocked = Boolean(stored?.user && !canAccessWebPanel(stored.user));
+if (storedUserIsBlocked) clearStoredAuth();
+const validStored = storedUserIsBlocked ? null : stored;
 
 const initialState = {
     email: "",
     password: "",
-    keepSignedIn: stored ? stored.storage === "local" : true,
-    token: stored?.token ?? null,
-    user: stored?.user ?? null,
-    isAuthenticated: Boolean(stored?.token),
+    keepSignedIn: validStored ? validStored.storage === "local" : true,
+    token: validStored?.token ?? null,
+    user: validStored?.user ?? null,
+    isAuthenticated: Boolean(validStored?.token),
     loading: false,
-    bootstrapping: Boolean(stored?.token),
+    bootstrapping: Boolean(validStored?.token),
     error: null,
     notice: null,
 };
@@ -23,6 +30,16 @@ export const loginUser = createAsyncThunk(
     "auth/loginUser", async ({ email, password, keepSignedIn }, { rejectWithValue }) => {
         try {
             const data = await authApi.login({ email, password });
+
+            // Staff-only web panel (mirrors backend requireStaff): customer
+            // and driver logins belong to the mobile apps, so reject them
+            // here BEFORE persisting the token they were just issued. The
+            // rejection surfaces as the login form's error alert and the
+            // user is never navigated into the panel.
+            if (!canAccessWebPanel(data.user)) {
+                return rejectWithValue(WEB_PANEL_ACCESS_MESSAGE);
+            }
+
             saveStoredAuth({ token: data.token, user: data.user }, keepSignedIn);
             return { token: data.token, user: data.user, keepSignedIn };
         } catch (error) {
@@ -40,6 +57,14 @@ export const bootstrapSession = createAsyncThunk(
 
         try {
             const user = await authApi.getMe();
+
+            // The role may have changed since login (account turned into a
+            // customer/driver login): evict blocked users on every boot.
+            if (!canAccessWebPanel(user)) {
+                clearStoredAuth();
+                return { token: null, user: null, warning: WEB_PANEL_ACCESS_MESSAGE };
+            }
+
             updateStoredAuth({ user });
             return { token, user };
         } catch (error) {
@@ -51,9 +76,18 @@ export const bootstrapSession = createAsyncThunk(
 
             // Backend temporarily unreachable: keep the cached session so the app still opens, but surface a non-blocking warning.
             const cached = readStoredAuth();
+            const cachedUser = cached?.user ?? getState().auth.user;
+
+            // Even when the backend is unreachable, a cached customer/driver
+            // session stays blocked from the web panel.
+            if (cachedUser && !canAccessWebPanel(cachedUser)) {
+                clearStoredAuth();
+                return { token: null, user: null, warning: WEB_PANEL_ACCESS_MESSAGE };
+            }
+
             return {
                 token: cached?.token ?? token,
-                user: cached?.user ?? getState().auth.user,
+                user: cachedUser,
                 warning: "Could not verify your session. Some features may be unavailable.",
             };
         }
@@ -128,6 +162,10 @@ const authSlice = createSlice({
             resetSession(state);
             state.notice = "Your session has expired. Please sign in again.";
         },
+        webAccessDenied(state) {
+            resetSession(state);
+            state.notice = WEB_PANEL_ACCESS_MESSAGE;
+        },
         logout(state) {
             resetSession(state);
         },
@@ -195,11 +233,12 @@ const authSlice = createSlice({
     },
 });
 
-export const { setEmail, setPassword, toggleKeepSignedIn, clearError, clearNotice, sessionExpired, logout } = authSlice.actions;
+export const { setEmail, setPassword, toggleKeepSignedIn, clearError, clearNotice, sessionExpired, webAccessDenied, logout } = authSlice.actions;
 
 export const selectAuth = (state) => state.auth;
 export const selectIsAuthenticated = (state) => state.auth.isAuthenticated;
 export const selectUser = (state) => state.auth.user;
+export const selectCanAccessWebPanel = (state) => canAccessWebPanel(state.auth.user);
 export const selectPermissions = (state) => state.auth.user?.permissions ?? [];
 
 export default authSlice.reducer;

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { ArrowLeft, CheckCircle2, KeyRound } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { resetPassword } from "../../api/authApi";
+import { authApi } from "../../api/authApi";
 import { Alert } from "../../components/ui/Alert";
 import { PasswordField } from "../../components/ui/PasswordField";
 import { PasswordRequirements } from "../../components/ui/PasswordRequirements";
@@ -40,7 +40,7 @@ export function ResetPasswordPage() {
 
         setLoading(true);
         try {
-            await resetPassword({ token, newPassword, confirmPassword });
+            await authApi.resetPassword({ token, newPassword, confirmPassword });
             // The reset invalidates every existing token. Drop any cached session so an already-signed-in browser is not stuck on a dead token.
             clearStoredAuth();
             dispatch(logout());

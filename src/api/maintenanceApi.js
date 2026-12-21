@@ -1,5 +1,5 @@
-import { apiClient } from './client'
+import { apiClient } from './client';
 
-export function getMaintenance() {
-    return apiClient('/maintenance')
-}
+export const maintenanceApi = {
+    getMaintenance: () => apiClient('/maintenance'),
+};

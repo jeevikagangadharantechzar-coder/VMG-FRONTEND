@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createDriver, getDriver, updateDriver } from "../../api/driversApi";
+import { driversApi } from "../../api/driversApi";
 import { usePasswordPolicy } from "../../hooks/usePasswordPolicy";
 import {
     DRIVER_STATUS_OPTIONS,
@@ -64,7 +64,7 @@ export function DriverFormModal({ open, mode = "create", driver, onClose, onSave
         if (!isEdit || !driver?.id) return undefined;
         let cancelled = false;
         // loadingDriver starts true on mount (edit mode) — no sync setState.
-        getDriver(driver.id)
+        driversApi.getDriver(driver.id)
             .then((fresh) => {
                 if (!cancelled && fresh) setForm(toForm(fresh));
             })
@@ -122,7 +122,7 @@ export function DriverFormModal({ open, mode = "create", driver, onClose, onSave
 
         try {
             if (isEdit) {
-                const updated = await updateDriver(driver.id, {
+                const updated = await driversApi.updateDriver(driver.id, {
                     name: form.name.trim(),
                     email: form.email.trim(),
                     phone: form.phone.trim() || null,
@@ -130,7 +130,7 @@ export function DriverFormModal({ open, mode = "create", driver, onClose, onSave
                 });
                 onSaved?.(updated, `${updated?.name ?? form.name.trim()} updated.`);
             } else {
-                const created = await createDriver({
+                const created = await driversApi.createDriver({
                     name: form.name.trim(),
                     email: form.email.trim(),
                     phone: form.phone.trim() || undefined,

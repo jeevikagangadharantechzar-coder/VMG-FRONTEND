@@ -3,11 +3,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/ui/PageHeader";
-import {
-    getRegistrationOptions,
-    listCustomers,
-    updateCustomerStatus,
-} from "../../api/customersApi";
+import { customersApi } from "../../api/customersApi";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useRouteNoticeToast } from "../../hooks/useRouteNoticeToast";
@@ -75,6 +71,8 @@ export function CustomersPage() {
     const canCreateCustomer = can("customers.create");
     // PATCH /customers/:id/status requires customers.update (backend C15).
     const canUpdateCustomer = can("customers.update");
+    // POST /customers/:id/notify requires customers.approve.
+    const canNotifyCustomer = can("customers.approve");
     const [activeTab, setActiveTab] = useState("active");
     const navigate = useNavigate();
     // One-shot toast for notices handed over via navigate(state)
@@ -117,7 +115,7 @@ export function CustomersPage() {
     // Zone/state dropdown lists from the backend, with seeded fallbacks.
     useEffect(() => {
         let cancelled = false;
-        getRegistrationOptions()
+        customersApi.getRegistrationOptions()
             .then((data) => {
                 if (cancelled || !data) return;
                 const next = normalizeRegistrationOptions(data);
@@ -140,7 +138,7 @@ export function CustomersPage() {
             try {
                 const entries = await Promise.all(
                     Object.entries(TAB_TO_STATUS).map(async ([tab, status]) => {
-                        const { meta: m } = await listCustomers({
+                        const { meta: m } = await customersApi.listCustomers({
                             page: 1,
                             limit: 1,
                             search: searchQuery,
@@ -166,7 +164,7 @@ export function CustomersPage() {
         let cancelled = false;
         (async () => {
             try {
-                const { items, meta: metaData } = await listCustomers({
+                const { items, meta: metaData } = await customersApi.listCustomers({
                     page,
                     limit: pageSize,
                     search: searchQuery,
@@ -265,7 +263,7 @@ export function CustomersPage() {
         const isDeactivate = nextStatus === "INACTIVE";
         setStatusUpdating(true);
         try {
-            await updateCustomerStatus(customer.id, nextStatus);
+            await customersApi.updateCustomerStatus(customer.id, nextStatus);
             setPendingToggle(null);
             setRefreshKey((current) => current + 1);
             toast.success(
@@ -281,6 +279,17 @@ export function CustomersPage() {
             );
         } finally {
             setStatusUpdating(false);
+        }
+    };
+
+    // Re-send the pending-approval notification (e.g. rows flipped to pending
+    // directly in the DB never notified anyone at registration time).
+    const handleNotifyCustomer = async (customer) => {
+        try {
+            await customersApi.notifyCustomer(customer.id);
+            toast.success(`Notification sent to admins for ${customer.name}.`);
+        } catch (error) {
+            toast.error(error?.message || "Could not notify admins. Please try again.");
         }
     };
 
@@ -363,6 +372,7 @@ export function CustomersPage() {
                     onToggleStatus={
                         canUpdateCustomer ? setPendingToggle : undefined
                     }
+                    onNotify={canNotifyCustomer ? handleNotifyCustomer : undefined}
                     onOpen={(customer) =>
                         navigate(
                             customer.approvalId

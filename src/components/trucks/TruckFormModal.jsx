@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createTruck, getTruck, updateTruck } from "../../api/trucksApi";
+import { trucksApi } from "../../api/trucksApi";
 import {
     formatTruckType,
     isValidTruckNo,
@@ -72,7 +72,7 @@ export function TruckFormModal({
         if (!isEdit || !truck?.id) return undefined;
         let cancelled = false;
         // loadingTruck starts true on mount (edit mode) — no sync setState.
-        getTruck(truck.id)
+        trucksApi.getTruck(truck.id)
             .then((fresh) => {
                 if (!cancelled && fresh) setForm(toForm(fresh, truckTypes));
             })
@@ -142,13 +142,13 @@ export function TruckFormModal({
 
         try {
             if (isEdit) {
-                const updated = await updateTruck(truck.id, payload);
+                const updated = await trucksApi.updateTruck(truck.id, payload);
                 onSaved?.(
                     updated,
                     `${updated?.truckNo ?? payload.truckNo} updated.`,
                 );
             } else {
-                const created = await createTruck(payload);
+                const created = await trucksApi.createTruck(payload);
                 onSaved?.(
                     created,
                     `${created?.truckNo ?? payload.truckNo} added to the fleet.`,

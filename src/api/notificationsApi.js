@@ -1,47 +1,34 @@
 import { apiClient } from "./client";
-import { toQuery } from "./query";
 
-// Notifications (bell) + push devices, backend module: notification.routes.js
-// and device.routes.js. Every user only ever sees their own notifications.
-// Backend responses are { success, message, data, meta? }.
+// Notifications (bell) + push devices, backend: notification.routes.js and device.routes.js.
+// Every user only ever sees their own notifications.
 const unwrap = (response) => response?.data ?? null;
 
-async function request(path, options) {
-    return unwrap(await apiClient(path, options));
-}
+export const notificationsApi = {
+    // GET /api/notifications/summary -> { unread, pendingCustomers?, pendingBookings?, firebaseConfigured }
+    getSummary: async () => unwrap(await apiClient("/notifications/summary")),
 
-// GET /api/notifications?page=&limit=&unread=true
-// Items: { id, type, title, body, data, link, read, readAt, createdAt }.
-// meta carries total/page/limit/totalPages plus `unread` (badge count).
-export async function listNotifications({ page = 1, limit = 10, unread } = {}) {
-    const response = await apiClient(`/notifications${toQuery({ page, limit, unread })}`);
-    return {
-        items: response?.data ?? [],
-        meta: response?.meta ?? null,
-    };
-}
+    // GET /api/notifications?limit=20 -> newest first
+    list: async ({ limit = 20, unreadOnly = false } = {}) => {
+        const response = await apiClient(
+            `/notifications?limit=${limit}${unreadOnly ? "&unread=true" : ""}`,
+        );
+        return response?.data ?? [];
+    },
 
-// GET /api/notifications/unread-count -> { unread }
-export function getUnreadCount() {
-    return request("/notifications/unread-count");
-}
+    // PATCH /api/notifications/:id/read
+    markRead: async (id) => unwrap(await apiClient(`/notifications/${id}/read`, { method: "PATCH" })),
 
-// PATCH /api/notifications/:id/read
-export function markNotificationRead(id) {
-    return request(`/notifications/${id}/read`, { method: "PATCH" });
-}
+    // PATCH /api/notifications/read-all
+    markAllRead: async () => unwrap(await apiClient("/notifications/read-all", { method: "PATCH" })),
+};
 
-// PATCH /api/notifications/read-all -> { updated }
-export function markAllNotificationsRead() {
-    return request("/notifications/read-all", { method: "PATCH" });
-}
-
-// POST /api/devices — this browser's Firebase push token.
-export function registerDevice(token) {
-    return request("/devices", { method: "POST", body: { token, platform: "WEB" } });
+// POST /api/devices — this browser's Firebase push token (desktop popups, src/utils/webPush.js).
+export async function registerDevice(token) {
+    return unwrap(await apiClient("/devices", { method: "POST", body: { token, platform: "WEB" } }));
 }
 
 // DELETE /api/devices/:token — on logout, so this browser stops getting pushes.
-export function removeDevice(token) {
-    return request(`/devices/${encodeURIComponent(token)}`, { method: "DELETE" });
+export async function removeDevice(token) {
+    return unwrap(await apiClient(`/devices/${encodeURIComponent(token)}`, { method: "DELETE" }));
 }

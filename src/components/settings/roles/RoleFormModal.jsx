@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createRole } from "../../../api/rolesApi";
+import { rolesApi } from "../../../api/rolesApi";
 import { toSlug } from "../../../utils/permissions";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
@@ -32,7 +32,7 @@ export function RoleFormModal({ open, onClose, onCreated }) {
         setSaving(true);
         setError("");
         try {
-            const role = await createRole({
+            const role = await rolesApi.createRole({
                 name: form.name.trim(),
                 description: form.description.trim() || undefined,
                 isActive: form.isActive,

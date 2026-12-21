@@ -44,7 +44,7 @@ const COLUMNS = [
 export function TodaysTripsCard({ trips }) {
     return (
         <Card className="overflow-hidden">
-            <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                 <div>
                     <h2 className="m-0 font-semibold text-ink">
                         Today&apos;s trips
@@ -69,7 +69,7 @@ export function TodaysTripsCard({ trips }) {
                 minWidth={700}
                 headerRowClassName="bg-surface-subtle"
                 headCellClassName="px-4 py-2.5 text-[11px] font-bold tracking-[0.06em] text-ink-muted uppercase sm:px-5"
-                cellClassName="px-4 py-3 text-[15px] sm:px-5"
+                cellClassName="px-4 py-2.5 text-[13px] sm:px-5"
                 emptyTitle="No trips scheduled for today"
             />
         </Card>

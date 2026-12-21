@@ -10,7 +10,7 @@ import {
 import { toggleMobileSidebar } from "../../store/slices/uiSlice";
 import { formatHeaderDate } from "../../utils/date";
 import { IconButton } from "../ui/IconButton";
-import { NotificationBell } from "./NotificationBell";
+import { NotificationBell } from "../notifications/NotificationBell";
 import { TopbarSearch } from "./TopbarSearch";
 
 const ICON_BUTTON_CLASS =
@@ -58,7 +58,7 @@ export function Topbar() {
                     {formatHeaderDate()}
                 </span>
 
-                <NotificationBell buttonClassName={ICON_BUTTON_CLASS} />
+                <NotificationBell />
 
                 <button type="button" className={ICON_BUTTON_CLASS} aria-label="Help and support">
                     <CircleHelp

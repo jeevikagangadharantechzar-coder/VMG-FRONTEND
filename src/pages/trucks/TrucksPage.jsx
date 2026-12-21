@@ -2,12 +2,8 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { getGroupedSettings } from "../../api/settingsApi";
-import {
-    deleteTruck,
-    listTrucks,
-    updateTruckStatus,
-} from "../../api/trucksApi";
+import { settingsApi } from "../../api/settingsApi";
+import { trucksApi } from "../../api/trucksApi";
 import { TruckDeleteDialog } from "../../components/trucks/TruckDeleteDialog";
 import { TruckFormModal } from "../../components/trucks/TruckFormModal";
 import { TruckStatusDialog } from "../../components/trucks/TruckStatusDialog";
@@ -101,7 +97,7 @@ export function TrucksPage() {
     useEffect(() => {
         if (!canViewSettings) return undefined;
         let cancelled = false;
-        getGroupedSettings()
+        settingsApi.getGroupedSettings()
             .then((grouped) => {
                 if (cancelled) return;
                 setTruckTypes(
@@ -121,7 +117,7 @@ export function TrucksPage() {
         (async () => {
             setLoading(true);
             try {
-                const { items, meta: metaData } = await listTrucks({
+                const { items, meta: metaData } = await trucksApi.listTrucks({
                     page,
                     limit: pageSize,
                     search: searchQuery,
@@ -171,7 +167,7 @@ export function TrucksPage() {
         let cancelled = false;
         (async () => {
             try {
-                const first = await listTrucks({
+                const first = await trucksApi.listTrucks({
                     page: 1,
                     limit: SUMMARY_PAGE_SIZE,
                 });
@@ -186,7 +182,7 @@ export function TrucksPage() {
                               Array.from(
                                   { length: totalPages - 1 },
                                   (_, index) =>
-                                      listTrucks({
+                                      trucksApi.listTrucks({
                                           page: index + 2,
                                           limit: SUMMARY_PAGE_SIZE,
                                       }),
@@ -251,7 +247,7 @@ export function TrucksPage() {
         if (!truck || statusUpdating) return;
         setStatusUpdating(true);
         try {
-            await updateTruckStatus(truck.id, nextStatus);
+            await trucksApi.updateTruckStatus(truck.id, nextStatus);
             setPendingStatusTruck(null);
             refresh();
             toast.success(
@@ -279,7 +275,7 @@ export function TrucksPage() {
         if (!truck || deleting) return;
         setDeleting(true);
         try {
-            await deleteTruck(truck.id);
+            await trucksApi.deleteTruck(truck.id);
             setPendingDeleteTruck(null);
             refresh();
             toast.success(`${truck.truckNo} deleted.`);

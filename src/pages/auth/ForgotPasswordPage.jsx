@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, MailCheck } from "lucide-react";
-import { forgotPassword } from "../../api/authApi";
+import { authApi } from "../../api/authApi";
 import { Alert } from "../../components/ui/Alert";
 import { TextField } from "../../components/ui/TextField";
 import { Button } from "../../components/ui/Button";
@@ -30,7 +30,7 @@ export function ForgotPasswordPage() {
 
         setStatus("loading");
         try {
-            const data = await forgotPassword({ email: email.trim() });
+            const data = await authApi.forgotPassword({ email: email.trim() });
             setResult(data);
             setStatus("success");
         } catch (requestError) {

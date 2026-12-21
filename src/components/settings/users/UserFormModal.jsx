@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createUser, updateUser } from "../../../api/usersApi";
+import { usersApi } from "../../../api/usersApi";
 import { usePasswordPolicy } from "../../../hooks/usePasswordPolicy";
 import { isPasswordValid } from "../../../utils/passwordPolicy";
 import { Alert } from "../../ui/Alert";
@@ -116,10 +116,10 @@ export function UserFormModal({
                     payload.roleId = Number(form.roleId);
                     payload.status = form.status;
                 }
-                const updated = await updateUser(user.id, payload);
+                const updated = await usersApi.updateUser(user.id, payload);
                 onSaved?.(updated, "User updated.");
             } else {
-                const created = await createUser({
+                const created = await usersApi.createUser({
                     name: form.name.trim(),
                     email: form.email.trim(),
                     phone: form.phone.trim() || undefined,
