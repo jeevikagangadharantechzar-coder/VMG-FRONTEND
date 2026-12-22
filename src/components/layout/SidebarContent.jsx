@@ -11,14 +11,18 @@ import { SidebarUser } from "./SidebarUser";
 export function SidebarContent({ collapsed = false, onNavigate }) {
     const user = useSelector(selectUser);
     const ordersTotal = useSelector(selectOrdersTotal);
-    const pendingCustomers = useNotifications()?.summary?.pendingCustomers ?? 0;
+    const { pendingCustomers = 0, dispatchWaiting = 0, inTransit = 0 } = useNotifications()?.summary ?? {};
 
     // Keep the Orders badge in sync with the server-side order total
     // (meta.counts.ALL from the last O1 list fetch; hidden until loaded).
     // Customers badge = registrations waiting for approval (live notification summary).
+    // Dispatch badge = trips without a driver's yes yet (the page's first tab).
+    // Live tracking badge = trips running now.
     const sections = getVisibleSections(user, {
         "/orders": ordersTotal ?? 0,
         "/customers": pendingCustomers,
+        "/dispatch": dispatchWaiting,
+        "/tracking": inTransit,
     });
 
     return (

@@ -31,10 +31,9 @@ export const driversApi = {
         return { items: response?.data ?? [], meta: response?.meta ?? null };
     },
 
-    listDrivers: async ({ page = 1, limit = 10, search, status, availability } = {}) => {
-        const roleId = await driversApi.getDriverRoleId();
-        return usersApi.listUsers({ page, limit, search, roleId, status, availability });
-    },
+    // Drivers page: GET /users?role=driver
+    listDrivers: ({ page = 1, limit = 10, search, status, availability } = {}) =>
+        usersApi.listUsers({ page, limit, search, role: "driver", status, availability }),
 
     createDriver: async (payload) => {
         const roleId = await driversApi.getDriverRoleId();

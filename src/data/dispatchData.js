@@ -232,51 +232,6 @@ export const DISPATCH_DRIVERS = [
     },
 ];
 
-export const DISPATCH_TRUCKS = [
-    {
-        value: "WXY 4821",
-        title: "WXY 4821 · 10-ton lorry",
-        detail: "Tail-lift · capacity 12 t · serviced 20 Nov",
-        size: "10-ton",
-        available: true,
-    },
-    {
-        value: "WPK 1182",
-        title: "WPK 1182 · 14-ton lorry",
-        detail: "Capacity 14 t · on trip TRP-24033",
-        size: "14-ton",
-        available: false,
-    },
-    {
-        value: "WPK 1782",
-        title: "WPK 1782 · 14-ton lorry",
-        detail: "Capacity 14 t · serviced 2 Dec",
-        size: "14-ton",
-        available: true,
-    },
-    {
-        value: "WUA 5520",
-        title: "WUA 5520 · 10-ton lorry",
-        detail: "Box body · capacity 10 t · serviced 4 Dec",
-        size: "10-ton",
-        available: true,
-    },
-    {
-        value: "WPQ 2290",
-        title: "WPQ 2290 · 10-ton lorry",
-        detail: "Flatbed · in maintenance until 11 Dec",
-        size: "10-ton",
-        available: false,
-    },
-    {
-        value: "WPL 3310",
-        title: "WPL 3310 · 5-ton lorry",
-        detail: "Curtain side · capacity 5 t · serviced 28 Nov",
-        size: "5-ton",
-        available: true,
-    },
-];
-
 export const DISPATCH_STATUS = {
     unassigned: { label: "Needs assignment", tone: "primary" },
     awaiting: { label: "Awaiting driver", tone: "neutral" },
@@ -287,51 +242,7 @@ export const DISPATCH_STATUS = {
 // Trips can be planned as a single one-way trip, a two-way trip, or a
 // multi-pair console run. The planner owns this choice.
 export const TRIP_TYPES = [
-    { id: "one-way", label: "One way" },
-    { id: "two-way", label: "Two way" },
-    { id: "console", label: "Console" },
-];
-
-// Console assignment demo — several pickup → drop-off pairs on one truck.
-export const CONSOLE_ASSIGNMENT = {
-    orderId: "ORD-24044",
-    pairs: [
-        {
-            orderId: "ORD-24044",
-            customer: "Hup Seng",
-            from: "Kulim Hi-Tech Park",
-            to: "Prai Industrial Estate",
-        },
-        {
-            orderId: "ORD-24045",
-            customer: "Hup Seng",
-            from: "Bukit Mertajam",
-            to: "Butterworth Port",
-        },
-        {
-            orderId: "ORD-24046",
-            customer: "Spritzer",
-            from: "Sungai Petani",
-            to: "Bayan Lepas FIZ",
-        },
-    ],
-    driver: "Tan Wei - available",
-    truck: "WRS 7731 · 14-ton · curtain side",
-    totalLoad: "14 t across 3 pairs",
-    rejectWindow: "3 hours, reason required",
-};
-
-export const CONSOLE_EXTRA_PAIRS = [
-    {
-        orderId: "ORD-24047",
-        customer: "Ayamas",
-        from: "Bukit Kayu Hitam",
-        to: "Alor Setar",
-    },
-    {
-        orderId: "ORD-24048",
-        customer: "Chuan Sin",
-        from: "Taiping",
-        to: "Ipoh",
-    },
+    { id: "one-way", label: "One way", code: "ONE_WAY" },
+    { id: "two-way", label: "Two way", code: "TWO_WAY" },
+    { id: "console", label: "Console", code: "CONSOLE" },
 ];

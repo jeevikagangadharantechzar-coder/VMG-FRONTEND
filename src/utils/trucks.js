@@ -156,35 +156,6 @@ export function isValidTruckNo(value) {
     return truckNo.length > 0 && truckNo.length <= 20 && TRUCK_NO_PATTERN.test(truckNo);
 }
 
-/**
- * Fleet totals for the stat cards, computed from a full (unfiltered)
- * truck list. In use = ACTIVE with an open trip; Available = ACTIVE
- * with none — the split meta.counts (grouped by status) cannot give.
- */
-export function summarizeTrucks(items, total) {
-    const rows = items ?? [];
-    const capacities = [
-        ...new Set(
-            rows
-                .map((truck) => Number(truck.capacityTonnes))
-                .filter((capacity) => Number.isFinite(capacity)),
-        ),
-    ].sort((a, b) => a - b);
-
-    return {
-        fleet: total ?? rows.length,
-        inUse: rows.filter(
-            (truck) => truck.status === "ACTIVE" && Number(truck.openTrips ?? 0) > 0,
-        ).length,
-        available: rows.filter(
-            (truck) => truck.status === "ACTIVE" && Number(truck.openTrips ?? 0) === 0,
-        ).length,
-        maintenance: rows.filter((truck) => truck.status === "MAINTENANCE").length,
-        inactive: rows.filter((truck) => truck.status === "INACTIVE").length,
-        capacities,
-    };
-}
-
 /** "10 t, 14 t and 20 t lorries" for the Fleet card note. */
 export function capacitiesNote(capacities) {
     if (!capacities || capacities.length === 0) return "No trucks yet";

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { API_BASE_URL } from "../api/client";
 import { notificationsApi } from "../api/notificationsApi";
 import { selectAuth } from "../store/slices/authSlice";
+import { liveEvents } from "../utils/liveEvents";
 import { enablePush, onForegroundMessage, showDesktopNotification } from "../utils/webPush";
 import { NotificationsContext, notificationRoute } from "./NotificationsContext.js";
 
@@ -18,7 +19,7 @@ import { NotificationsContext, notificationRoute } from "./NotificationsContext.
 export function NotificationsProvider({ children }) {
     const token = useSelector(selectAuth).token;
     const navigate = useNavigate();
-    const [summary, setSummary] = useState({ unread: 0, pendingCustomers: 0, pendingBookings: 0 });
+    const [summary, setSummary] = useState({ unread: 0, pendingCustomers: 0, pendingBookings: 0, dispatchWaiting: 0 });
     const [items, setItems] = useState([]);
     // "granted" | "default" | "denied" | "unsupported" (browser notification permission)
     const [pushState, setPushState] = useState("unsupported");
@@ -27,12 +28,10 @@ export function NotificationsProvider({ children }) {
 
     const refresh = useCallback(async () => {
         if (!token) return;
-        const [nextSummary, nextItems] = await Promise.all([
-            notificationsApi.getSummary().catch(() => null),
-            notificationsApi.list({ limit: 20 }).catch(() => null),
-        ]);
-        if (nextSummary) setSummary(nextSummary);
-        if (nextItems) setItems(nextItems);
+        const next = await notificationsApi.getSummary().catch(() => null);
+        if (!next) return;
+        setSummary(next);
+        setItems(next.items ?? []);
     }, [token]);
 
     useEffect(() => {
@@ -60,13 +59,19 @@ export function NotificationsProvider({ children }) {
                     while ((index = buffer.indexOf("\n\n")) >= 0) {
                         const chunk = buffer.slice(0, index);
                         buffer = buffer.slice(index + 2);
-                        if (!chunk.startsWith("event: notification")) continue;
+                        const event = /^event: (\w+)/.exec(chunk)?.[1];
+                        if (event !== "notification" && event !== "location") continue;
                         const dataLine = chunk.split("\n").find((line) => line.startsWith("data:"));
                         if (!dataLine) continue;
                         let notification;
                         try {
                             notification = JSON.parse(dataLine.slice(5).trim());
                         } catch {
+                            continue;
+                        }
+                        // Truck positions go to the Live tracking page, without a toast.
+                        if (event === "location") {
+                            liveEvents.dispatchEvent(new CustomEvent("location", { detail: notification }));
                             continue;
                         }
                         // Silent resolvers (request decided in another panel/tab): just refresh counts.
@@ -125,6 +130,8 @@ export function NotificationsProvider({ children }) {
 
     const markRead = useCallback(
         async (id) => {
+            // The bell only lists unread notifications: a read one goes away at once.
+            setItems((current) => current.filter((item) => item.id !== id));
             await notificationsApi.markRead(id).catch(() => {});
             refresh();
         },
@@ -132,6 +139,7 @@ export function NotificationsProvider({ children }) {
     );
 
     const markAllRead = useCallback(async () => {
+        setItems([]);
         await notificationsApi.markAllRead().catch(() => {});
         refresh();
     }, [refresh]);

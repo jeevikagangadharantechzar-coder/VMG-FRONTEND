@@ -23,18 +23,14 @@ import {
     DEFAULT_TRUCK_TYPES,
     TRUCK_TABS,
     normalizeTruckTypes,
-    summarizeTrucks,
 } from "../../utils/trucks";
 
 // One server page per request; the backend returns meta.total/totalPages
 // for the Pagination control (same pattern as Drivers/Customers). The
-// same response carries meta.counts per status for the tab badges. The
-// stat cards need the fleet-wide In use / Available split, so they are
-// computed from a separate unfiltered fetch of every truck (pages of
-// 100) that only reruns when the fleet changes, not on search/filter.
+// same response carries meta.counts per status for the tab badges and
+// meta.summary for the stat cards (whole fleet, whatever the filters).
 const DEFAULT_PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
-const SUMMARY_PAGE_SIZE = 100;
 
 // Backend validation failures arrive as field errors ("Validation failed"
 // + per-field messages); prefer those over the generic message.
@@ -128,6 +124,7 @@ export function TrucksPage() {
                 setTrucks(items ?? []);
                 setMeta(metaData ?? { total: 0, page: 1, limit: pageSize });
                 setTabCounts(metaData?.counts ?? null);
+                setSummary(metaData?.summary ?? null);
                 setListError("");
                 // Filters/status changes can shrink the result below the
                 // current page — step back to the last page that exists.
@@ -159,50 +156,6 @@ export function TrucksPage() {
             cancelled = true;
         };
     }, [activeTab, activeStatus, page, pageSize, searchQuery, typeFilter, refreshKey]);
-
-    // Fleet-wide totals for the stat cards (unfiltered, so they do not
-    // move while searching). Page through the fleet at the backend's
-    // limit cap; a failure just leaves the previous/"—" values.
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const first = await trucksApi.listTrucks({
-                    page: 1,
-                    limit: SUMMARY_PAGE_SIZE,
-                });
-                const total = first.meta?.total ?? first.items?.length ?? 0;
-                const totalPages = Math.max(
-                    first.meta?.totalPages ?? 1,
-                    1,
-                );
-                const rest =
-                    totalPages > 1
-                        ? await Promise.all(
-                              Array.from(
-                                  { length: totalPages - 1 },
-                                  (_, index) =>
-                                      trucksApi.listTrucks({
-                                          page: index + 2,
-                                          limit: SUMMARY_PAGE_SIZE,
-                                      }),
-                              ),
-                          )
-                        : [];
-                if (cancelled) return;
-                const allItems = [
-                    ...(first.items ?? []),
-                    ...rest.flatMap((result) => result.items ?? []),
-                ];
-                setSummary(summarizeTrucks(allItems, total));
-            } catch (error) {
-                console.error("Failed to fetch truck summary:", error);
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [refreshKey]);
 
     const handleTabChange = (tab) => {
         setActiveTab(tab);

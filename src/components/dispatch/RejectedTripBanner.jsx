@@ -24,9 +24,9 @@ export function RejectedTripBanner({ trip, onReassign }) {
                         {trip.id} was rejected by {trip.rejection.by}
                     </p>
                     <p className="m-0 mt-0.5 text-[12.5px] leading-5 text-warning">
-                        Reason: “{trip.rejection.reason}” Rejected{" "}
-                        {trip.rejection.after} after assignment. The trip has
-                        returned to assignment.
+                        Reason: “{trip.rejection.reason}”
+                        {trip.rejection.after && ` Rejected ${trip.rejection.after} after assignment.`}{" "}
+                        The trip has returned to assignment.
                     </p>
                 </div>
             </div>

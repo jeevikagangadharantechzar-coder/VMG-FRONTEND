@@ -55,7 +55,6 @@ export const NAV_SECTIONS = [
                 label: "Live tracking",
                 icon: RadioTower,
                 permission: "trips.track",
-                badge: 2,
                 description: "Follow trucks on the map in real time.",
             },
             {

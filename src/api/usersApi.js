@@ -14,11 +14,12 @@ export const usersApi = {
         limit = 10,
         search,
         roleId,
+        role, // role slug, instead of roleId
         status,
         availability,
     } = {}) => {
         const response = await apiClient(
-            `/users${toQuery({ page, limit, search, roleId, status, availability })}`,
+            `/users${toQuery({ page, limit, search, roleId, role, status, availability })}`,
         );
         return { items: response?.data ?? [], meta: response?.meta ?? null };
     },

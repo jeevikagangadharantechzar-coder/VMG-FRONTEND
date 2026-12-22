@@ -1,91 +1,31 @@
 import { formatPickup } from "./orders";
 
-// Dispatch queue rows are derived from REAL bookings (O1 list / O2 detail),
-// never from demo seed data: a trip reaches Dispatch only after its price is
-// confirmed on the Trips page (CONFIRMED), is assigned driver & truck here
-// (ASSIGNED, driver has trip.driver_reject_window_hours — 3 h — to accept),
-// and moves on once the driver accepts (ACCEPTED). A driver decline returns
-// the booking to CONFIRMED with a "Declined by …" timeline note, which is
-// how the Rejected · reassign tab is recognised.
-
-const RESPONSE_WINDOW_HOURS = 3;
+// Dispatch queue rows come from GET /api/dispatch: a booking plus its
+// `dispatch` block. The backend works out the queue status, the driver's
+// response window and the last decline.
 
 function pad2(value) {
     return String(value).padStart(2, "0");
 }
 
-// Milliseconds -> "1 h", "45 m" or "1 h 20 m" (design wording).
-export function formatDurationMs(ms) {
-    const totalMinutes = Math.max(0, Math.round(ms / 60_000));
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    if (hours > 0) return `${hours} h ${pad2(minutes)} m`;
-    return `${minutes} m`;
+// Minutes -> "45 m" or "1 h 20 m" (design wording).
+export function formatMinutes(value) {
+    const total = Math.max(0, Math.round(value));
+    const hours = Math.floor(total / 60);
+    const minutes = total % 60;
+    return hours > 0 ? `${hours} h ${pad2(minutes)} m` : `${minutes} m`;
 }
 
-// 3-hour driver response window for an ASSIGNED trip.
-export function responseWindow(assignedAt) {
-    const assigned = assignedAt ? new Date(assignedAt).getTime() : NaN;
-    if (Number.isNaN(assigned)) {
-        return { label: "Not assigned yet", tone: "primary", progress: 0 };
-    }
-
-    const windowMs = RESPONSE_WINDOW_HOURS * 60 * 60 * 1000;
-    const remainingMs = assigned + windowMs - Date.now();
-
-    if (remainingMs <= 0) {
+function toWindow(responseWindow) {
+    if (responseWindow.expired) {
         return { label: "Response window passed", tone: "danger", progress: 100 };
     }
-
+    const { remainingMinutes, hours } = responseWindow;
     return {
-        label: `${formatDurationMs(remainingMs)} left`,
-        tone: remainingMs <= 60 * 60 * 1000 ? "warning" : "primary",
-        progress: Math.min(100, Math.round(((windowMs - remainingMs) / windowMs) * 100)),
+        label: `${formatMinutes(remainingMinutes)} left`,
+        tone: remainingMinutes <= 60 ? "warning" : "primary",
+        progress: Math.min(100, Math.max(0, Math.round(100 - (remainingMinutes / (hours * 60)) * 100))),
     };
-}
-
-const DECLINE_PREFIX = "Declined by";
-const ASSIGN_PREFIXES = ["Assigned to", "Reassigned to"];
-
-// A driver decline is recorded on the booking timeline (the booking itself
-// returns to CONFIRMED, so the list status alone cannot show it). Returns
-// { by, reason, after } when the latest assignment-related event is a
-// decline that has not been superseded by a new assignment.
-export function getDriverDecline(timeline) {
-    if (!Array.isArray(timeline) || timeline.length === 0) return null;
-
-    let declineIndex = -1;
-    timeline.forEach((event, index) => {
-        if (String(event.note ?? "").startsWith(DECLINE_PREFIX)) declineIndex = index;
-    });
-    if (declineIndex === -1) return null;
-
-    const reassignedAfter = timeline
-        .slice(declineIndex + 1)
-        .some((event) =>
-            ASSIGN_PREFIXES.some((prefix) => String(event.note ?? "").startsWith(prefix)),
-        );
-    if (reassignedAfter) return null;
-
-    const decline = timeline[declineIndex];
-    const match = String(decline.note).match(/^Declined by (.+?):\s*(.*)$/);
-    const by = match?.[1] ?? "Driver";
-    const reason = match?.[2] || "No reason given.";
-
-    let after = "";
-    for (let index = declineIndex - 1; index >= 0; index -= 1) {
-        const event = timeline[index];
-        const isAssign = ASSIGN_PREFIXES.some((prefix) =>
-            String(event.note ?? "").startsWith(prefix),
-        );
-        if (isAssign) {
-            const diff = new Date(decline.at).getTime() - new Date(event.at).getTime();
-            if (Number.isFinite(diff) && diff > 0) after = formatDurationMs(diff);
-            break;
-        }
-    }
-
-    return { by, reason, after };
 }
 
 function confirmedTimeLabel(acceptedAt) {
@@ -95,13 +35,13 @@ function confirmedTimeLabel(acceptedAt) {
     return time ? `Confirmed ${time}` : "Driver confirmed";
 }
 
-// One normalized booking (bookingsApi shape) -> one DispatchTable row.
-// `decline` is the getDriverDecline() result for CONFIRMED bookings, or null.
-export function toDispatchTrip(booking, decline = null) {
+// One dispatchApi item -> one DispatchTable row.
+export function toDispatchTrip(booking) {
+    const dispatch = booking.raw.dispatch;
     const driverName = booking.driver?.name ?? "";
     const truck = booking.truckNo ?? "";
 
-    let status;
+    const status = dispatch.status;
     let tabs;
     let window;
     let confirmedNote = null;
@@ -109,34 +49,32 @@ export function toDispatchTrip(booking, decline = null) {
     let driver;
     let truckNote;
 
-    if (booking.apiStatus === "ACCEPTED") {
-        status = "confirmed";
+    if (status === "confirmed") {
         tabs = ["confirmed", "all"];
         window = { label: "Truck & driver sent to customer", tone: "success", progress: 100 };
         confirmedNote = confirmedTimeLabel(booking.dates?.acceptedAt);
         driver = driverName;
         truckNote = truck;
-    } else if (booking.apiStatus === "ASSIGNED") {
-        status = "awaiting";
+    } else if (status === "awaiting") {
         tabs = ["awaiting", "all"];
-        window = responseWindow(booking.dates?.assignedAt);
+        window = toWindow(dispatch.responseWindow);
         driver = driverName || "Driver assigned";
         truckNote = truck || "Truck assigned";
-    } else if (decline) {
-        status = "rejected";
+    } else if (status === "rejected") {
+        const { driverName: by, reason, afterMinutes } = dispatch.rejection;
+        const after = afterMinutes == null ? "" : formatMinutes(afterMinutes);
         tabs = ["awaiting", "rejected", "all"];
         window = {
-            label: decline.after ? `Rejected at ${decline.after}` : "Rejected by driver",
+            label: after ? `Rejected at ${after}` : "Rejected by driver",
             tone: "danger",
             progress: 100,
         };
-        rejection = decline;
-        driver = decline.by;
+        rejection = { by, reason, after };
+        driver = by;
         truckNote = "Returned to assignment";
     } else {
         // CONFIRMED with no driver yet — priced on Trips, waiting for
         // assignment here in Dispatch. This is the queue's main job.
-        status = "unassigned";
         tabs = ["awaiting", "all"];
         window = { label: "Not assigned yet", tone: "primary", progress: 0 };
         driver = "Not assigned";
@@ -163,6 +101,9 @@ export function toDispatchTrip(booking, decline = null) {
         truckId: booking.truckId ?? booking.truck?.id ?? null,
         truckType: booking.truckType ?? booking.truck?.type ?? null,
         tonnage: booking.tonnage ?? null,
+        tripTypeCode: booking.tripTypeCode,
+        stops: booking.counts?.stops ?? 2,
+        remindedAt: dispatch.remindedAt,
         truckNote,
         status,
         window,

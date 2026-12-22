@@ -1,5 +1,6 @@
 import { ArrowRight, Info, Send, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { TRIP_TYPES } from "../../data/dispatchData";
 import { cn } from "../../utils/cn";
 import { Button } from "../ui/Button";
 import { TripTypeSelector } from "./TripTypeSelector";
@@ -131,7 +132,9 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
             (truck) => truck.value === trip?.truck && truck.available && !isTooSmall(truck),
         )?.value ?? truckOptions.find((truck) => truck.available && !isTooSmall(truck))?.value ?? "";
 
-    const [tripType, setTripType] = useState("one-way");
+    const [tripType, setTripType] = useState(
+        () => TRIP_TYPES.find((type) => type.code === trip?.tripTypeCode)?.id ?? "one-way",
+    );
     const [driver, setDriver] = useState(initialDriver);
     const [truck, setTruck] = useState(initialTruck);
 
@@ -168,7 +171,8 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                 driverId: selectedDriver.id,
                 truck,
                 truckId: selectedTruck?.truckId ?? selectedTruck?.id ?? null,
-                truckSize: selectedTruck?.size,
+                truckTitle: selectedTruck?.title,
+                truckCapacity: selectedTruck?.capacityTonnes ?? null,
             });
             return;
         }
@@ -178,8 +182,7 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
             driver: selectedDriver.name,
             truck,
             truckId: selectedTruck?.truckId ?? selectedTruck?.id ?? null,
-            truckSize: selectedTruck?.size,
-            tripType,
+            tripType: TRIP_TYPES.find((type) => type.id === tripType)?.code,
         });
     };
 

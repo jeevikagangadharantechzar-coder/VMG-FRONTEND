@@ -132,37 +132,6 @@ export function CustomersPage() {
         };
     }, []);
 
-    // Tab badge counts come from each status query's meta.total (C8),
-    // following the active search/filters so they describe the
-    // filtered result set, not the whole customer base.
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const entries = await Promise.all(
-                    Object.entries(TAB_TO_STATUS).map(async ([tab, status]) => {
-                        const { meta: m } = await customersApi.listCustomers({
-                            page: 1,
-                            limit: 1,
-                            search: searchQuery,
-                            status,
-                            type: filters.type,
-                            zone: filters.zone,
-                            state: filters.state,
-                        });
-                        return [tab, m?.total ?? 0];
-                    }),
-                );
-                if (!cancelled) setTabCounts(Object.fromEntries(entries));
-            } catch (error) {
-                console.error("Failed to fetch customer counts:", error);
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [searchQuery, filters.type, filters.zone, filters.state, refreshKey]);
-
     useEffect(() => {
         let cancelled = false;
         (async () => {
@@ -178,6 +147,15 @@ export function CustomersPage() {
                 });
                 if (cancelled) return;
                 setCustomers((items ?? []).map(transformCustomer));
+                // Tab badges: same search/filters, every status.
+                setTabCounts(
+                    Object.fromEntries(
+                        Object.entries(TAB_TO_STATUS).map(([tab, status]) => [
+                            tab,
+                            metaData?.counts?.[status] ?? 0,
+                        ]),
+                    ),
+                );
                 setMeta(
                     metaData ?? { total: 0, page: 1, limit: pageSize },
                 );

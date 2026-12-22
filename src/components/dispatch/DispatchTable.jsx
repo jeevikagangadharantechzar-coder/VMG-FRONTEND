@@ -110,12 +110,14 @@ const COLUMNS = [
         header: "",
         headerClassName: "sr-only",
         className: "text-right",
-        render: (trip, _index, { onReassign, onRemind, onView, remindedIds }) => {
+        render: (trip, _index, { onReassign, onRemind, onView, remindingId, openingId }) => {
             if (trip.status === "rejected") {
                 return (
                     <Button
                         size="sm"
                         onClick={() => onReassign(trip)}
+                        loading={openingId === trip.bookingId}
+                        disabled={openingId != null}
                         aria-label={`Reassign ${trip.id}`}
                     >
                         Reassign
@@ -129,6 +131,8 @@ const COLUMNS = [
                     <Button
                         size="sm"
                         onClick={() => onReassign(trip)}
+                        loading={openingId === trip.bookingId}
+                        disabled={openingId != null}
                         aria-label={`Assign ${trip.id}`}
                     >
                         Assign
@@ -149,17 +153,18 @@ const COLUMNS = [
                 );
             }
 
-            const reminded = remindedIds?.includes(trip.id);
+            const label = trip.remindedAt ? "Remind again" : "Remind";
 
             return (
                 <Button
                     variant="secondary"
                     size="sm"
-                    disabled={reminded}
+                    loading={remindingId === trip.bookingId}
+                    disabled={remindingId != null}
                     onClick={() => onRemind?.(trip)}
-                    aria-label={reminded ? `Reminder sent to ${trip.driver}` : `Remind ${trip.driver}`}
+                    aria-label={`${label}: ${trip.driver}, ${trip.id}`}
                 >
-                    {reminded ? "Reminded" : "Remind"}
+                    {label}
                 </Button>
             );
         },

@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { notificationRoute, useNotifications } from "../../notifications/NotificationsContext.js";
-import { cn } from "../../utils/cn";
 
 const ICON_BUTTON_CLASS =
     "relative inline-flex h-9 w-9 items-center justify-center rounded-control border border-line-soft bg-surface text-ink-soft transition-colors hover:border-primary-border hover:bg-surface-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25";
@@ -80,7 +79,7 @@ export function NotificationBell() {
                     <div className="max-h-[380px] overflow-y-auto">
                         {items.length === 0 ? (
                             <p className="m-0 px-4 py-8 text-center text-[12.5px] text-ink-muted">
-                                No notifications yet. New customer registrations and bookings will appear here.
+                                No new notifications.
                             </p>
                         ) : (
                             items.map((item) => (
@@ -91,10 +90,7 @@ export function NotificationBell() {
                                     className="flex w-full gap-2.5 border-b border-line-soft px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-surface-subtle"
                                 >
                                     <span
-                                        className={cn(
-                                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                                            item.isRead ? "bg-line" : "bg-danger",
-                                        )}
+                                        className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-danger"
                                         aria-hidden="true"
                                     />
                                     <span className="min-w-0 flex-1">

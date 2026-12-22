@@ -1,32 +1,15 @@
 import { Plus, Route as RouteIcon, Send } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { dispatchApi } from "../../api/dispatchApi";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { TripTypeSelector } from "../../components/dispatch/TripTypeSelector";
-import {
-    CONSOLE_ASSIGNMENT,
-    CONSOLE_EXTRA_PAIRS,
-    DISPATCH_TRUCKS,
-} from "../../data/dispatchData";
+import { toDispatchTrip } from "../../utils/dispatch";
 
-function buildPairs(trip) {
-    const base = CONSOLE_ASSIGNMENT.pairs.map((pair) => ({ ...pair }));
-
-    if (!trip) return base;
-
-    return [
-        {
-            ...base[0],
-            orderId: trip.orderId,
-            customer: trip.customer.replace(" Sdn Bhd", ""),
-            from: trip.from,
-            to: trip.to,
-        },
-        ...base.slice(1),
-    ];
-}
+const formatTonnes = (value) => `${Math.round(value * 100) / 100} t`;
 
 function SummaryRow({ label, value }) {
     return (
@@ -43,49 +26,83 @@ function SummaryRow({ label, value }) {
 export function AssignConsolePage() {
     const navigate = useNavigate();
     const { state } = useLocation();
+    // Trip, driver and truck picked in the Dispatch drawer.
     const trip = state?.trip ?? null;
+    const { driver: driverName, driverId, truckId, truckCapacity } = state ?? {};
 
-    const [tripType, setTripType] = useState("console");
-    const [pairs, setPairs] = useState(() => buildPairs(trip));
+    const [pairs, setPairs] = useState(() => (trip ? [trip] : []));
+    // Priced trips without a driver; null until the list is opened.
+    const [candidates, setCandidates] = useState(null);
+    const [loadingTrips, setLoadingTrips] = useState(false);
+    const [sending, setSending] = useState(false);
 
-    const orderId = trip?.orderId ?? CONSOLE_ASSIGNMENT.orderId;
-    const driverName =
-        state?.driver ??
-        CONSOLE_ASSIGNMENT.driver.split(" - ")[0];
+    const addable = useMemo(
+        () =>
+            (candidates ?? []).filter(
+                (item) => !pairs.some((pair) => pair.bookingId === item.bookingId),
+            ),
+        [candidates, pairs],
+    );
+    const totalLoad = pairs.reduce((sum, pair) => sum + Number(pair.tonnage ?? 0), 0);
+    const totalStops = pairs.reduce((sum, pair) => sum + pair.stops, 0);
+    // Rounded: 0.1 + 0.2 is not 0.3 in JS.
+    const overloaded =
+        truckCapacity != null && Math.round(totalLoad * 100) > Math.round(truckCapacity * 100);
 
-    const truckLabel = state?.truck
-        ? [
-            state.truck,
-            state.truckSize ??
-            DISPATCH_TRUCKS.find((truck) => truck.value === state.truck)?.size,
-            "lorry",
-        ]
-            .filter(Boolean)
-            .join(" · ")
-        : CONSOLE_ASSIGNMENT.truck;
+    const openTrips = async () => {
+        setLoadingTrips(true);
+        try {
+            const { items } = await dispatchApi.listAll({ tab: "awaiting" });
+            setCandidates(
+                items
+                    .map(toDispatchTrip)
+                    .filter((item) => item.status === "unassigned" || item.status === "rejected"),
+            );
+        } catch (error) {
+            toast.error(error?.message || "Could not load the priced trips.");
+        } finally {
+            setLoadingTrips(false);
+        }
+    };
 
-    const addPair = () => {
-        const next = CONSOLE_EXTRA_PAIRS.find(
-            (pair) => !pairs.some((item) => item.orderId === pair.orderId),
+    const removePair = (bookingId) => {
+        setPairs((current) => current.filter((pair) => pair.bookingId !== bookingId));
+    };
+
+    const handleSend = async () => {
+        setSending(true);
+        try {
+            await dispatchApi.assignConsole({
+                bookingIds: pairs.map((pair) => pair.bookingId),
+                driverId,
+                truckId,
+            });
+            navigate("/dispatch", {
+                state: {
+                    notice: `${pairs.length} console ${pairs.length === 1 ? "trip" : "trips"} sent to ${driverName} for confirmation.`,
+                },
+            });
+        } catch (error) {
+            toast.error(error?.message || "Could not send the console to the driver.");
+            setSending(false);
+        }
+    };
+
+    // Opened by URL, without picking a trip first.
+    if (!trip || !driverId || !truckId) {
+        return (
+            <Card className="p-8 text-center">
+                <h1 className="m-0 text-[20px] font-bold text-ink">No trip selected</h1>
+                <p className="m-0 mt-1.5 text-[13px] text-ink-muted">
+                    Open a trip on the Dispatch page, pick the driver and truck, then choose
+                    Console.
+                </p>
+                <Button size="sm" className="mt-4" onClick={() => navigate("/dispatch")}>
+                    Go to Dispatch
+                </Button>
+            </Card>
         );
-        if (next) setPairs((current) => [...current, next]);
-    };
-
-    const removePair = (orderIdToRemove) => {
-        setPairs((current) =>
-            current.filter((pair) => pair.orderId !== orderIdToRemove),
-        );
-    };
-
-    const handleSend = () => {
-        if (pairs.length === 0) return;
-
-        navigate("/dispatch", {
-            state: {
-                notice: `${orderId} console sent to ${driverName} for confirmation.`,
-            },
-        });
-    };
+    }
 
     return (
         <div>
@@ -101,10 +118,10 @@ export function AssignConsolePage() {
                 </Link>
                 <span aria-hidden="true">/</span>
                 <Link
-                    to={`/orders/${orderId}`}
+                    to={`/orders/${trip.bookingId}`}
                     className="font-medium text-ink-muted no-underline transition-colors hover:text-primary"
                 >
-                    {orderId}
+                    {trip.id}
                 </Link>
                 <span aria-hidden="true">/</span>
                 <span className="font-medium text-ink-soft">Assignment</span>
@@ -129,10 +146,16 @@ export function AssignConsolePage() {
                         variant="secondary"
                         size="sm"
                         onClick={() => navigate("/dispatch")}
+                        disabled={sending}
                     >
                         Cancel
                     </Button>
-                    <Button size="sm" onClick={handleSend} disabled={pairs.length === 0}>
+                    <Button
+                        size="sm"
+                        onClick={handleSend}
+                        loading={sending}
+                        disabled={pairs.length === 0 || overloaded || sending}
+                    >
                         <Send className="h-3.5 w-3.5" strokeWidth={2.2} />
                         Send to driver
                     </Button>
@@ -144,8 +167,11 @@ export function AssignConsolePage() {
                     <Card className="p-4">
                         <h2 className="m-0 font-bold text-ink">Trip type</h2>
                         <TripTypeSelector
-                            value={tripType}
-                            onChange={setTripType}
+                            value="console"
+                            onChange={(type) => {
+                                // Another type means one trip: back to its drawer.
+                                if (type !== "console") navigate(`/dispatch?bookingId=${trip.bookingId}`);
+                            }}
                             className="mt-3"
                         />
                         <p className="m-0 mt-2 text-[11px] leading-4 text-ink-muted">
@@ -165,7 +191,7 @@ export function AssignConsolePage() {
                                 </p>
                             </div>
                             <p className="m-0 shrink-0 text-[10.5px] leading-5 font-medium text-ink-muted">
-                                {pairs.length} pairs · {pairs.length * 2} stops
+                                {pairs.length} {pairs.length === 1 ? "pair" : "pairs"} · {totalStops} stops
                             </p>
                         </div>
 
@@ -177,7 +203,7 @@ export function AssignConsolePage() {
                             <ul className="m-0 list-none p-0">
                                 {pairs.map((pair, index) => (
                                     <li
-                                        key={pair.orderId}
+                                        key={pair.bookingId}
                                         className="flex items-center gap-3 border-b border-line-soft px-4 py-3 last:border-0"
                                     >
                                         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-ink-muted">
@@ -199,13 +225,13 @@ export function AssignConsolePage() {
                                                 {pair.to}
                                             </p>
                                             <p className="m-0 mt-0.5 text-[13px] leading-4 text-ink-muted">
-                                                {pair.orderId} · {pair.customer}
+                                                {pair.id} · {pair.customer} · {pair.cargo}
                                             </p>
                                         </div>
 
                                         <button
                                             type="button"
-                                            onClick={() => removePair(pair.orderId)}
+                                            onClick={() => removePair(pair.bookingId)}
                                             className="shrink-0 rounded-md bg-danger-soft px-3 py-1.5 text-[15px] leading-4 font-bold text-danger transition-colors hover:bg-danger/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/25"
                                             aria-label={`Remove pair ${index + 1}`}
                                         >
@@ -216,13 +242,55 @@ export function AssignConsolePage() {
                             </ul>
                         )}
 
+                        {candidates && (
+                            <div className="border-t border-line-soft bg-surface-subtle px-4 py-3">
+                                <p className="m-0 text-[12px] font-bold text-ink">Priced trips</p>
+                                {addable.length === 0 ? (
+                                    <p className="m-0 mt-1 text-[12px] text-ink-muted">
+                                        No other priced trips are waiting for a driver.
+                                    </p>
+                                ) : (
+                                    <ul className="m-0 mt-1 max-h-72 list-none overflow-y-auto p-0">
+                                        {addable.map((item) => (
+                                            <li
+                                                key={item.bookingId}
+                                                className="flex items-center gap-3 border-b border-line-soft py-2 last:border-0"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="m-0 truncate text-[13px] font-semibold text-ink">
+                                                        {item.from} → {item.to}
+                                                    </p>
+                                                    <p className="m-0 mt-0.5 text-[12px] text-ink-muted">
+                                                        {item.id} · {item.customer} · {item.cargo} · {item.pickup}
+                                                    </p>
+                                                </div>
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    aria-label={`Add ${item.id}`}
+                                                    onClick={() => setPairs((current) => [...current, item])}
+                                                >
+                                                    Add
+                                                </Button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
+
                         <button
                             type="button"
-                            onClick={addPair}
+                            onClick={openTrips}
+                            disabled={loadingTrips}
                             className="flex w-full items-center justify-center gap-1.5 border-t border-line-soft py-3 text-[11.5px] font-semibold text-primary transition-colors hover:bg-primary-soft/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
                         >
                             <Plus className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
-                            Add pickup &amp; drop-off pair from priced trips
+                            {loadingTrips
+                                ? "Loading priced trips…"
+                                : candidates
+                                  ? "Refresh priced trips"
+                                  : "Add pickup & drop-off pair from priced trips"}
                         </button>
                     </Card>
                 </div>
@@ -232,17 +300,23 @@ export function AssignConsolePage() {
                         Driver &amp; truck
                     </h2>
                     <dl className="m-0 mt-3 flex flex-col gap-2.5">
-                        <SummaryRow label="Driver" value={`${driverName} - available`} />
-                        <SummaryRow label="Truck" value={truckLabel} />
+                        <SummaryRow label="Driver" value={driverName} />
+                        <SummaryRow label="Truck" value={state.truckTitle ?? state.truck} />
                         <SummaryRow
                             label="Total load"
-                            value={`${CONSOLE_ASSIGNMENT.totalLoad.split(" across ")[0]} across ${pairs.length} pairs`}
+                            value={`${formatTonnes(totalLoad)} across ${pairs.length} ${pairs.length === 1 ? "pair" : "pairs"}`}
                         />
                         <SummaryRow
                             label="Reject window"
-                            value={CONSOLE_ASSIGNMENT.rejectWindow}
+                            value="3 hours, reason required"
                         />
                     </dl>
+                    {overloaded && (
+                        <p role="alert" className="m-0 mt-3 text-[12px] leading-5 font-semibold text-danger">
+                            Too heavy: this truck carries up to {formatTonnes(truckCapacity)}. Remove a
+                            pair or pick a bigger truck.
+                        </p>
+                    )}
                 </Card>
             </div>
         </div>

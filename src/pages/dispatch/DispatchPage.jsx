@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { bookingsApi } from "../../api/bookingsApi";
+import { dispatchApi } from "../../api/dispatchApi";
 import { driversApi } from "../../api/driversApi";
 import { trucksApi } from "../../api/trucksApi";
 import { AssignTripDrawer } from "../../components/dispatch/AssignTripDrawer";
@@ -16,24 +17,35 @@ import { useRouteNoticeToast } from "../../hooks/useRouteNoticeToast";
 import { Card } from "../../components/ui/Card";
 import { PageHeader } from "../../components/ui/PageHeader";
 import {
-    getDriverDecline,
     toDispatchDriverOption,
     toDispatchTrip,
     toDispatchTruckOption,
 } from "../../utils/dispatch";
 
-// Statuses that belong in the dispatch queue: priced trips waiting for a
-// driver & truck (CONFIRMED), assigned trips waiting for the driver to
-// accept within 3 h (ASSIGNED), and trips the driver has accepted
-// (ACCEPTED). Trips only arrive here after price confirmation on the
-// Trips page — assignment itself happens on this page, never there.
-const QUEUE_STATUSES = "CONFIRMED,ASSIGNED,ACCEPTED";
-
-function loadErrorMessage(error) {
+function loadErrorMessage(error, fallback = "Could not load the dispatch queue.") {
     return error?.errors?.map((entry) => entry.message).filter(Boolean).join(" ") ||
         error?.message ||
-        "Could not load the dispatch queue.";
+        fallback;
 }
+
+// Drivers and trucks for the assignment drawer, loaded when it opens so the
+// availability is current. A failed list must not block the drawer: it shows
+// its own empty states. Drivers come from the planner assign list (GET
+// /drivers), else from the /users-based list.
+async function loadAssignLists() {
+    const [drivers, trucks] = await Promise.all([
+        driversApi.listAssignableDrivers({ limit: 100 })
+            .catch(() => driversApi.listDrivers({ status: "ACTIVE", limit: 100 }))
+            .catch(() => ({ items: [] })),
+        trucksApi.listTrucks({ limit: 100 }).catch(() => ({ items: [] })),
+    ]);
+    return {
+        drivers: (drivers.items ?? []).map(toDispatchDriverOption),
+        trucks: (trucks.items ?? []).map(toDispatchTruckOption),
+    };
+}
+
+const CLOSED_DRAWER = { open: false, trip: null, drivers: [], trucks: [] };
 
 export function DispatchPage() {
     const navigate = useNavigate();
@@ -51,17 +63,18 @@ export function DispatchPage() {
     const handoffHandledRef = useRef(false);
 
     const [trips, setTrips] = useState([]);
-    const [drivers, setDrivers] = useState([]);
-    const [trucks, setTrucks] = useState([]);
     const [loadError, setLoadError] = useState("");
     const [retryKey, setRetryKey] = useState(0);
     // Loading is derived from the completed load key (same pattern as
     // OrderReviewPage) so the effect never sets state synchronously.
     const [loadedKey, setLoadedKey] = useState(-1);
-    const loading = loadedKey !== retryKey;
+    // Later refreshes keep the current rows on screen.
+    const loading = loadedKey === -1;
     const [activeTab, setActiveTab] = useState("awaiting");
-    const [remindedIds, setRemindedIds] = useState([]);
-    const [assignDialog, setAssignDialog] = useState({ open: false, trip: null });
+    const [counts, setCounts] = useState({});
+    const [remindingId, setRemindingId] = useState(null);
+    const [assignDialog, setAssignDialog] = useState(CLOSED_DRAWER);
+    const [openingId, setOpeningId] = useState(null);
     const [sending, setSending] = useState(false);
     const [viewTrip, setViewTrip] = useState(null);
 
@@ -70,44 +83,11 @@ export function DispatchPage() {
 
         (async () => {
             try {
-                // Driver/truck-list failures must not blank the queue — the
-                // drawer shows its own empty states if they did not load.
-                // Drivers come from the planner assign list (GET /drivers,
-                // with canAssign/blockedReason); fall back to the /users-based
-                // admin list shape if that endpoint is unavailable. Trucks
-                // come from the Trucks master list (GET /trucks).
-                const [bookingsResult, driversResult, trucksResult] = await Promise.all([
-                    bookingsApi.listOrders({ status: QUEUE_STATUSES, page: 1, limit: 100 }),
-                    driversApi.listAssignableDrivers({ limit: 100 })
-                        .catch(() => driversApi.listDrivers({ status: "ACTIVE", limit: 100 }))
-                        .catch(() => ({ items: [] })),
-                    trucksApi.listTrucks({ limit: 100 }).catch(() => ({ items: [] })),
-                ]);
-                const bookings = bookingsResult.items ?? [];
-
-                // Driver declines return the booking to CONFIRMED, so the
-                // Rejected · reassign tab can only be recognised from each
-                // CONFIRMED trip's timeline (decline = last assignment
-                // event). The queue is small; failures just mean the trip
-                // is treated as never-assigned.
-                const confirmed = bookings.filter((b) => b.apiStatus === "CONFIRMED");
-                const declines = new Map();
-                const details = await Promise.allSettled(
-                    confirmed.map((booking) => bookingsApi.getOrder(booking.bookingId)),
-                );
-                details.forEach((result, index) => {
-                    if (result.status !== "fulfilled") return;
-                    const decline = getDriverDecline(result.value.timeline);
-                    if (decline) declines.set(confirmed[index].bookingId, decline);
-                });
-
+                const queueResult = await dispatchApi.listAll();
                 if (cancelled) return;
-                const queue = bookings.map((booking) =>
-                    toDispatchTrip(booking, declines.get(booking.bookingId) ?? null),
-                );
+                const queue = queueResult.items.map(toDispatchTrip);
+                setCounts(queueResult.counts);
                 setTrips(queue);
-                setDrivers((driversResult.items ?? []).map(toDispatchDriverOption));
-                setTrucks((trucksResult.items ?? []).map(toDispatchTruckOption));
                 setLoadError("");
 
                 // Trip handed over from the Trips page (?bookingId=…): switch
@@ -123,7 +103,10 @@ export function DispatchPage() {
                         setActiveTab(
                             trip.tabs.includes("rejected") ? "rejected" : trip.tabs[0],
                         );
-                        if (canAssign) setAssignDialog({ open: true, trip });
+                        if (canAssign) {
+                            const lists = await loadAssignLists();
+                            if (!cancelled) setAssignDialog({ open: true, trip, ...lists });
+                        }
                     }
                 }
             } catch (error) {
@@ -138,15 +121,6 @@ export function DispatchPage() {
         };
     }, [canAssign, requestedBookingId, retryKey]);
 
-    const counts = useMemo(
-        () => ({
-            awaiting: trips.filter((trip) => trip.tabs.includes("awaiting")).length,
-            confirmed: trips.filter((trip) => trip.tabs.includes("confirmed")).length,
-            rejected: trips.filter((trip) => trip.tabs.includes("rejected")).length,
-        }),
-        [trips],
-    );
-
     const visibleTrips = useMemo(
         () => trips.filter((trip) => trip.tabs.includes(activeTab)),
         [trips, activeTab],
@@ -156,7 +130,7 @@ export function DispatchPage() {
         (trip) => trip.status === "rejected",
     );
 
-    const openAssign = (trip = null) => {
+    const openAssign = async (trip = null) => {
         if (!canAssign) {
             toast.error("You do not have permission to assign trips.");
             return;
@@ -172,57 +146,59 @@ export function DispatchPage() {
             );
             return;
         }
-        setAssignDialog({ open: true, trip: target });
+        setOpeningId(target.bookingId);
+        const lists = await loadAssignLists();
+        setOpeningId(null);
+        setAssignDialog({ open: true, trip: target, ...lists });
     };
 
-    const closeAssign = () => setAssignDialog({ open: false, trip: null });
+    const refresh = () => setRetryKey((key) => key + 1);
+
+    const closeAssign = () => setAssignDialog(CLOSED_DRAWER);
 
     // O6: POST /bookings/:id/assign — driver & truck. The driver then has
     // the 3-hour response window to accept or reject with a reason.
-    const handleAssign = async ({ driverId, truckId, truck }) => {
+    const handleAssign = async ({ driverId, truckId, truck, tripType }) => {
         const trip = assignDialog.trip;
         if (!trip?.bookingId) return;
 
         setSending(true);
         try {
-            const result = await bookingsApi.assignOrder(trip.bookingId, { driverId, truckId, truckNo: truck });
-            const updated = toDispatchTrip(result);
-            setTrips((current) =>
-                current.map((item) =>
-                    item.bookingId === trip.bookingId ? updated : item,
-                ),
-            );
-            setRemindedIds((current) => current.filter((id) => id !== trip.id));
+            const result = await bookingsApi.assignOrder(trip.bookingId, { driverId, truckId, truckNo: truck, tripType });
+            refresh();
             setActiveTab("awaiting");
             closeAssign();
             toast.success(
                 `Sent to ${result.driver?.name ?? "driver"} · ${result.truckNo ?? truck}. They have 3 hours to confirm.`,
             );
         } catch (assignError) {
-            toast.error(loadErrorMessage(assignError) || "Could not assign the driver.");
+            toast.error(loadErrorMessage(assignError, "Could not assign the driver."));
         } finally {
             setSending(false);
         }
     };
 
-    const handleConsole = ({ trip, driver, truck, truckId, truckSize }) => {
+    const handleConsole = (selection) => {
         closeAssign();
-        navigate("/dispatch/assign/console", {
-            state: {
-                trip,
-                driver,
-                truck,
-                truckId,
-                truckSize,
-                tripType: "console",
-            },
-        });
+        navigate("/dispatch/assign/console", { state: selection });
     };
 
-    const handleRemind = (trip) => {
-        setRemindedIds((current) =>
-            current.includes(trip.id) ? current : [...current, trip.id],
-        );
+    const handleRemind = async (trip) => {
+        if (!canAssign) {
+            toast.error("You do not have permission to remind drivers.");
+            return;
+        }
+        setRemindingId(trip.bookingId);
+        try {
+            await dispatchApi.remindDriver(trip.bookingId);
+            toast.success(`Reminder for ${trip.id} sent to ${trip.driver}.`);
+        } catch (error) {
+            toast.error(loadErrorMessage(error, "Could not send the reminder."));
+        } finally {
+            setRemindingId(null);
+            // Also after an error: the driver may have just answered.
+            refresh();
+        }
     };
 
     return (
@@ -233,7 +209,7 @@ export function DispatchPage() {
                 description="Priced trips waiting for a driver & truck, and assigned trips waiting for driver confirmation. Drivers can reject only within a few hours (3 h) and must give a reason — rejected trips return here for reassignment."
                 actions={
                     canAssign && (
-                        <Button size="md" onClick={() => openAssign()}>
+                        <Button size="md" onClick={() => openAssign()} disabled={openingId != null}>
                             Assign trip
                         </Button>
                     )
@@ -255,7 +231,7 @@ export function DispatchPage() {
                         <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => setRetryKey((key) => key + 1)}
+                            onClick={refresh}
                         >
                             Retry
                         </Button>
@@ -277,7 +253,8 @@ export function DispatchPage() {
                     ) : (
                         <DispatchTable
                             trips={visibleTrips}
-                            remindedIds={remindedIds}
+                            remindingId={remindingId}
+                            openingId={openingId}
                             onReassign={(trip) => openAssign(trip)}
                             onRemind={handleRemind}
                             onView={setViewTrip}
@@ -298,8 +275,8 @@ export function DispatchPage() {
                 <AssignTripDrawer
                     key={assignDialog.trip.id}
                     trip={assignDialog.trip}
-                    drivers={drivers}
-                    trucks={trucks}
+                    drivers={assignDialog.drivers}
+                    trucks={assignDialog.trucks}
                     sending={sending}
                     onClose={closeAssign}
                     onSend={handleAssign}

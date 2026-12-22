@@ -289,8 +289,8 @@ export const bookingsApi = {
     // must belong to an existing ACTIVE truck large enough for the load —
     // the backend answers "Truck not found. Add it under Trucks first"
     // otherwise. At least one of truckId / truckNo is required.
-    assignOrder: (id, { driverId, truckId, truckNo }) => {
-        const body = { driverId: Number(driverId) };
+    assignOrder: (id, { driverId, truckId, truckNo, tripType }) => {
+        const body = { driverId: Number(driverId), ...(tripType ? { tripType } : {}) };
         if (truckId != null && truckId !== "") {
             body.truckId = Number(truckId);
         } else if (truckNo) {

@@ -21,6 +21,7 @@ import { DriversPage } from "./pages/drivers/DriversPage";
 import { DriverDetailPage } from "./pages/drivers/DriverDetailPage";
 import { TrucksPage } from "./pages/trucks/TrucksPage";
 import { TruckDetailPage } from "./pages/trucks/TruckDetailPage";
+import { TrackingPage } from "./pages/tracking/TrackingPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { RolesPermissionsPage } from "./pages/settings/RolesPermissionsPage";
 import { ChangePasswordPage } from "./pages/auth/ChangePasswordPage";
@@ -134,6 +135,13 @@ export function AppRoutes() {
                 }
                 />
 
+                <Route path="/tracking" element={
+                    <PermissionRoute permission="trips.track">
+                        <TrackingPage />
+                    </PermissionRoute>
+                }
+                />
+
                 <Route path="/settings" element={
                     <PermissionRoute permission="settings.view">
                         <SettingsPage />
@@ -217,6 +225,7 @@ export function AppRoutes() {
                             "/",
                             "/orders",
                             "/dispatch",
+                            "/tracking",
                             "/settings",
                             "/settings/roles",
                             "/customers",

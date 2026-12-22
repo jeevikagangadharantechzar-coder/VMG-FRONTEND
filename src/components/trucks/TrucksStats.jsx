@@ -4,10 +4,9 @@ import { StatCard } from "../dashboard/StatCard";
 
 /**
  * Fleet KPI cards at the top of the Trucks page (reference layout).
- * Values come from an unfiltered fetch of the whole fleet (see
- * TrucksPage), so they stay put while the table below is
- * searched/filtered/paged — In use vs Available needs the per-truck
- * openTrips split that the status counts alone cannot give.
+ * Values come from `meta.summary` on the trucks list response, computed
+ * over the whole fleet, so they stay put while the table below is
+ * searched/filtered/paged.
  */
 export function TrucksStats({ summary }) {
     const loaded = Boolean(summary);
