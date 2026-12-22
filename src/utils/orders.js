@@ -73,11 +73,13 @@ function getOrderStops(order, listKey, singleKey, scalarLabel, scalarAddress) {
             : [];
     }
 
-    // from/to stays authoritative for the first stop (the review screen edits
-    // it as plain text); any extra stops come from the pickups/destinations
-    // arrays booked on the New order dialog.
+    // from/to stays authoritative for a single-stop route (the review screen
+    // edits it as plain text). With several stops, `to` is the LAST drop-off
+    // (the route endpoint), so it must not overwrite the first drop-off label.
     return stops.map((stop, index) =>
-        index === 0 && scalarLabel ? { ...stop, label: scalarLabel } : stop,
+        stops.length === 1 && index === 0 && scalarLabel
+            ? { ...stop, label: scalarLabel }
+            : stop,
     );
 }
 
@@ -171,6 +173,38 @@ export function getOrderQuote(order) {
         tollEstimate,
         tollSurcharge,
         total: savedPrice > 0 ? savedPrice : computedTotal,
+    };
+}
+
+function parseQuoteOverride(value) {
+    if (value === undefined || value === null) return undefined;
+    const number = Number.parseFloat(String(value).replace(/[^\d.]/g, ""));
+    return Number.isFinite(number) ? number : 0;
+}
+
+// Planner-entered overrides for the quote lines. Undefined/absent keys keep
+// the automatic value, so changing weight or manpower still updates untouched
+// lines while manually declared amounts stay as entered.
+export function applyQuoteOverrides(quote, overrides = {}) {
+    const pick = (key, fallback) => {
+        const value = parseQuoteOverride(overrides?.[key]);
+        return value === undefined ? fallback : value;
+    };
+
+    const baseRate = pick("baseRate", quote.baseRate);
+    const distanceKm = pick("distanceKm", quote.distanceKm);
+    const manpowerTotal = pick("manpowerTotal", quote.manpowerTotal);
+    const tollEstimate = pick("tollEstimate", quote.tollEstimate);
+    const tollSurcharge = pick("tollSurcharge", quote.tollSurcharge);
+
+    return {
+        ...quote,
+        baseRate,
+        distanceKm,
+        manpowerTotal,
+        tollEstimate,
+        tollSurcharge,
+        total: baseRate + manpowerTotal + tollEstimate + tollSurcharge,
     };
 }
 

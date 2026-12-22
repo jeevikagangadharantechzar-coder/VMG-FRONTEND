@@ -34,7 +34,7 @@ const STATUS_TO_UI = {
     ACTIVE: "active",
     PENDING_APPROVAL: "pending",
     INACTIVE: "inactive",
-    REJECTED: "inactive",
+    REJECTED: "rejected",
 };
 
 const EMPTY_CONTACTS = {

@@ -16,7 +16,13 @@ import { SearchableSelect } from "../../components/ui/SearchableSelect";
 import { Select } from "../../components/ui/Select";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { TextField } from "../../components/ui/TextField";
-import { ORDER_STATUS_TONES, ORDER_TRIP_TYPE_OPTIONS, formatCurrency, getOrderQuote } from "../../utils/orders";
+import {
+    ORDER_STATUS_TONES,
+    ORDER_TRIP_TYPE_OPTIONS,
+    applyQuoteOverrides,
+    formatCurrency,
+    getOrderQuote,
+} from "../../utils/orders";
 import { usePermissions } from "../../hooks/usePermissions";
 import { bumpRefreshKey } from "../../store/slices/ordersSlice";
 
@@ -106,7 +112,8 @@ function createDefaults(customerId = "") {
         weight: "",
         goodsType: "Pallet",
         tripType: "1 way",
-        price: "",
+        price: null,
+        priceBreakdown: {},
         men: "0",
         notes: "",
     };
@@ -294,13 +301,24 @@ export function NewOrderPage() {
     const quote = useMemo(() => {
         const weight = Number.parseFloat(form.weight) || 0;
         const men = Number(form.men) || 0;
-        return getOrderQuote({
+        const autoQuote = getOrderQuote({
             weight: String(weight),
             men,
             tripType: form.tripType,
-            price: form.price,
         });
-    }, [form.weight, form.men, form.tripType, form.price]);
+        return applyQuoteOverrides(autoQuote, form.priceBreakdown);
+    }, [form.weight, form.men, form.tripType, form.priceBreakdown]);
+
+    const updateBreakdown = (key, value) => {
+        setForm((current) => ({
+            ...current,
+            priceBreakdown: {
+                ...(current.priceBreakdown ?? {}),
+                [key]: value,
+            },
+        }));
+        setError("");
+    };
 
     const selectedCustomer = useMemo(
         () =>
@@ -460,14 +478,14 @@ export function NewOrderPage() {
 
     const contact = selectedCustomer
         ? {
-              name: selectedCustomer.displayName,
-              role: "Primary operation contact",
-              phone:
-                  selectedCustomer.primaryPhone ??
-                  selectedCustomer.phone?.primaryPhone ??
-                  "",
-              email: selectedCustomer.email ?? selectedCustomer.personal?.email ?? "",
-          }
+            name: selectedCustomer.displayName,
+            role: "Primary operation contact",
+            phone:
+                selectedCustomer.primaryPhone ??
+                selectedCustomer.phone?.primaryPhone ??
+                "",
+            email: selectedCustomer.email ?? selectedCustomer.personal?.email ?? "",
+        }
         : null;
 
     const actionBusy = busy !== null;
@@ -542,7 +560,7 @@ export function NewOrderPage() {
                 </div>
             )}
 
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
                 <div className="flex min-w-0 flex-col gap-4">
                     <Card className="overflow-hidden">
                         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line-soft px-4 py-4 sm:px-5">
@@ -732,6 +750,8 @@ export function NewOrderPage() {
                         men={form.men}
                         price={form.price}
                         onPriceChange={(value) => update("price", value)}
+                        breakdown={form.priceBreakdown}
+                        onBreakdownChange={updateBreakdown}
                         priceConfirmed={priceConfirmed}
                         onToggleConfirmed={setPriceConfirmed}
                         readOnly={!canConfirm}

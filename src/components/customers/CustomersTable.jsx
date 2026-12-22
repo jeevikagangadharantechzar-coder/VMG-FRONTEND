@@ -45,7 +45,7 @@ const COLUMNS = [
         header: "Customer ID",
         className: "whitespace-nowrap text-ink-muted",
         render: (customer) =>
-            customer.status === "pending"
+            customer.status === "pending" || customer.status === "rejected"
                 ? "—"
                 : customer.customerCode ?? customer.id ?? "—",
     },

@@ -71,9 +71,21 @@ function normalizeStop(stop) {
         .filter(Boolean)
         .map(titleCase)
         .join(", ");
+    // Prefer the place/business name the user picked: Photon's `city` can be
+    // a taluk (e.g. Peraiyur / Samathuvapuram) that looks like a wrong place.
+    const titleCityState = [stop.locationName || stop.city, stop.state]
+        .filter(Boolean)
+        .map(titleCase)
+        .join(", ");
     return {
         ...stop,
-        label: cityState || stop.label || stop.locationName || stop.address || "",
+        label:
+            titleCityState ||
+            cityState ||
+            stop.label ||
+            stop.locationName ||
+            stop.address ||
+            "",
         name: stop.locationName ?? "",
         address: place || stop.address || "",
         lat: stop.latitude,

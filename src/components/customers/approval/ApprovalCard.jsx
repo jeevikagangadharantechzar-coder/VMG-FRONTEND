@@ -6,6 +6,7 @@ import { Pill } from "../../ui/Pill";
 export function ApprovalCard({
     title,
     badge = true,
+    complete = true,
     children,
     className = "",
     bodyClassName = "",
@@ -17,8 +18,11 @@ export function ApprovalCard({
                     {title}
                 </h2>
                 {badge && (
-                    <Pill tone="success" className="shrink-0 py-0.5 text-[12px]">
-                        Complete
+                    <Pill
+                        tone={complete ? "success" : "warning"}
+                        className="shrink-0 py-0.5 text-[12px]"
+                    >
+                        {complete ? "Complete" : "Incomplete"}
                     </Pill>
                 )}
             </div>

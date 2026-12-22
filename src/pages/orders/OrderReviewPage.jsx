@@ -55,7 +55,7 @@ function toFormState(order) {
         goodsType: order.goodsType ?? "Pallet",
         men: String(order.men ?? 0),
         notes: order.notes ?? "",
-        price: order.price != null ? String(order.price) : "",
+        price: order.price != null ? String(order.price) : null,
     };
 }
 
@@ -110,12 +110,17 @@ function buildEditRoutes(order, form, initial) {
         };
         Object.assign(routes[0].pickups[0], parseCityState(form.from, fallback));
     }
-    if (form.to !== initial.to && routes[0].dropoffs[0]) {
-        const fallback = {
-            city: routes[0].dropoffs[0].city,
-            state: routes[0].dropoffs[0].state,
-        };
-        Object.assign(routes[0].dropoffs[0], parseCityState(form.to, fallback));
+    if (form.to !== initial.to) {
+        // `to` is the route endpoint = last drop-off, not the first one.
+        const lastRoute = routes[routes.length - 1];
+        const lastDrop = lastRoute.dropoffs[lastRoute.dropoffs.length - 1];
+        if (lastDrop) {
+            const fallback = {
+                city: lastDrop.city,
+                state: lastDrop.state,
+            };
+            Object.assign(lastDrop, parseCityState(form.to, fallback));
+        }
     }
     return routes;
 }
@@ -180,6 +185,9 @@ function OrderReviewContent({ order: initialOrder }) {
     const apiStatus = order.apiStatus;
     const isReviewStage = EDITABLE_STATUSES.includes(apiStatus);
     const canEdit = can("bookings.update") && isReviewStage;
+    // Once the price is confirmed the trip is no longer a draft — detail
+    // edits are saved as part of "Update price", so hide "Save draft".
+    const canSaveDraft = canEdit && apiStatus === "PENDING_REVIEW";
     const canConfirm = can("trips.convert") && CONFIRMABLE_STATUSES.includes(apiStatus);
     const canGoToDispatch = can("trips.assign") && DISPATCH_STATUSES.includes(apiStatus);
     const canReject = can("bookings.update") && REJECTABLE_STATUSES.includes(apiStatus);
@@ -455,7 +463,7 @@ function OrderReviewContent({ order: initialOrder }) {
                                 Complete trip
                             </Button>
                         )}
-                        {canEdit && (
+                        {canSaveDraft && (
                             <Button
                                 variant="secondary"
                                 size="sm"

@@ -1,8 +1,10 @@
 // countKey is the meta.counts key on the list response (backend status);
 // the mock `count` is only used for CUSTOMER_TOTAL.
 export const CUSTOMER_TABS = [
+    { id: "all", label: "All", count: 43 },
     { id: "active", label: "Active", count: 38, countKey: "ACTIVE" },
     { id: "pending", label: "Pending approval", count: 1, countKey: "PENDING_APPROVAL" },
+    { id: "rejected", label: "Rejected", count: 0, countKey: "REJECTED" },
     { id: "inactive", label: "Inactive", count: 4, countKey: "INACTIVE" },
 ];
 
@@ -330,22 +332,24 @@ export const CUSTOMER_DETAIL_TABS = [
 export const CUSTOMER_STATUS_LABELS = {
     active: "Active",
     pending: "Pending approval",
+    rejected: "Rejected",
     inactive: "Inactive",
     // API status values (C8/C9), kept as a safety net for raw API data.
     ACTIVE: "Active",
     PENDING_APPROVAL: "Pending approval",
     INACTIVE: "Inactive",
-    REJECTED: "Inactive",
+    REJECTED: "Rejected",
 };
 
 export const CUSTOMER_STATUS_TONES = {
     active: "success",
     pending: "warning",
+    rejected: "danger",
     inactive: "neutral",
     ACTIVE: "success",
     PENDING_APPROVAL: "warning",
     INACTIVE: "neutral",
-    REJECTED: "neutral",
+    REJECTED: "danger",
 };
 
 /**
@@ -374,7 +378,6 @@ export function getCustomerStatusToggle(customer) {
 }
 
 // Total accounts across every tab (used for the "Showing X of Y" footer).
-export const CUSTOMER_TOTAL = CUSTOMER_TABS.reduce(
-    (sum, tab) => sum + tab.count,
-    0,
-);
+export const CUSTOMER_TOTAL = CUSTOMER_TABS.filter(
+    (tab) => tab.id !== "all",
+).reduce((sum, tab) => sum + tab.count, 0);

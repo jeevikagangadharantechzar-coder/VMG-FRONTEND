@@ -19,17 +19,20 @@ import {
     normalizeRegistrationOptions,
 } from "../../utils/customerForm";
 
-// UI tab id <-> API status (C8: status=ACTIVE | PENDING_APPROVAL | INACTIVE)
+// UI tab id <-> API status. `all` sends no status so the backend returns every
+// customer, including REJECTED ones.
 const TAB_TO_STATUS = {
+    all: undefined,
     active: "ACTIVE",
     pending: "PENDING_APPROVAL",
+    rejected: "REJECTED",
     inactive: "INACTIVE",
 };
 const STATUS_TO_TAB = {
     ACTIVE: "active",
     PENDING_APPROVAL: "pending",
+    REJECTED: "rejected",
     INACTIVE: "inactive",
-    REJECTED: "inactive",
 };
 
 // One server page per request (C8 `limit`); the backend returns the rest
@@ -73,7 +76,7 @@ export function CustomersPage() {
     const canUpdateCustomer = can("customers.update");
     // POST /customers/:id/notify requires customers.approve.
     const canNotifyCustomer = can("customers.approve");
-    const [activeTab, setActiveTab] = useState("active");
+    const [activeTab, setActiveTab] = useState("all");
     const navigate = useNavigate();
     // One-shot toast for notices handed over via navigate(state)
     // (e.g. after creating a customer or approving a registration).
@@ -293,11 +296,12 @@ export function CustomersPage() {
         }
     };
 
-    const emptyLabel = hasActiveFilters
-        ? "matching"
-        : activeTab === "pending"
-          ? "pending approval"
-          : activeTab;
+    const emptyLabel =
+        hasActiveFilters || activeTab === "all"
+            ? "matching"
+            : activeTab === "pending"
+              ? "pending approval"
+              : activeTab;
 
     const total = meta.total ?? 0;
     const limit = meta.limit ?? pageSize;

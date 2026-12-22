@@ -55,6 +55,22 @@ function formatRegisteredAt(value) {
 const creditTermsText = (days) =>
     days === null || days === undefined ? null : `${days} days`;
 
+const filled = (value) =>
+    value !== null &&
+    value !== undefined &&
+    String(value).trim() !== "" &&
+    String(value).trim() !== "\u2014";
+
+const allFilled = (...values) => values.every(filled);
+
+const hasContact = (contact) =>
+    Boolean(
+        contact &&
+            filled(contact.fullName) &&
+            filled(contact.email) &&
+            filled(contact.mobileNo),
+    );
+
 /** Adapt the C9 detail response to the shape this page's cards expect. */
 function toApprovalCustomer(api) {
     const vmg = api.vmg ?? {};
@@ -64,6 +80,7 @@ function toApprovalCustomer(api) {
 
     return {
         displayName: api.displayName,
+        customerType: api.type ?? null,
         status: api.status ?? null,
         customerCode: api.customerCode ?? null,
         // The detail API does not return the registration source/date source.
@@ -78,6 +95,17 @@ function toApprovalCustomer(api) {
             companyRegistration: api.company?.companyRegistration ?? null,
             website: api.company?.website ?? null,
             requestedCustomerType: vmg.customerCategory ?? api.type ?? null,
+        },
+        personal: {
+            fullName: api.personal?.fullName ?? api.displayName ?? null,
+            icPassportNo: api.personal?.icPassportNo ?? null,
+            mobileNo:
+                api.personal?.mobileNo ?? api.phone?.primaryPhone ?? null,
+            alternatePhone:
+                api.personal?.alternatePhone ??
+                api.phone?.secondaryPhone ??
+                null,
+            email: api.personal?.email ?? api.login?.email ?? null,
         },
         address: {
             ...(api.address ?? {}),
@@ -238,6 +266,42 @@ export function CustomerApprovalPage() {
         setSettings((current) => ({ ...current, [key]: value }));
     };
 
+    const isIndividual = customer.customerType === "INDIVIDUAL";
+
+    const sectionComplete = {
+        personal: allFilled(
+            customer.personal.fullName,
+            customer.personal.icPassportNo,
+            customer.personal.mobileNo,
+        ),
+        company: allFilled(
+            customer.company.businessName,
+            customer.company.natureOfBusiness,
+            customer.company.companyRegistration,
+        ),
+        address: allFilled(
+            customer.address.addressLine1,
+            customer.address.country,
+            customer.address.state,
+            customer.address.city,
+            customer.address.postalCode,
+            customer.address.primaryPhone,
+        ),
+        billing: allFilled(
+            customer.billing.currency,
+            customer.billing.tinNumber,
+            customer.billing.einvoiceIdType,
+            customer.billing.einvoiceIdValue,
+            customer.billing.creditTerms,
+            customer.billing.invoiceFrequency,
+            customer.billing.billingCycle,
+        ),
+        contacts:
+            hasContact(customer.contacts.operation) &&
+            hasContact(customer.contacts.finance) &&
+            hasContact(customer.contacts.pod),
+    };
+
     const handleDecision = async (reason) => {
         const notice = NOTICES[action];
         if (!notice) return;
@@ -339,46 +403,82 @@ export function CustomerApprovalPage() {
 
             <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_376px]">
                 <div className="flex min-w-0 flex-col gap-4">
-                    <ApprovalCard title="Company profile">
-                        <dl className={FIELD_GRID}>
-                            <ApprovalField
-                                label="Business name"
-                                value={customer.company.businessName}
-                            />
-                            <ApprovalField
-                                label="Branch name"
-                                value={customer.company.branchName}
-                            />
-                            <ApprovalField
-                                label="Nature of business"
-                                value={customer.company.natureOfBusiness}
-                            />
-                            <ApprovalField
-                                label="Company registration"
-                                value={customer.company.companyRegistration}
-                            />
-                            <ApprovalField label="Website / URL">
-                                {customer.company.website ? (
-                                    <a
-                                        href={customer.company.website}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-ink no-underline hover:text-primary hover:underline"
-                                    >
-                                        {customer.company.website}
-                                    </a>
-                                ) : (
-                                    "\u2014"
-                                )}
-                            </ApprovalField>
-                            <ApprovalField
-                                label="Customer type (requested)"
-                                value={customer.company.requestedCustomerType}
-                            />
-                        </dl>
-                    </ApprovalCard>
+                    {isIndividual ? (
+                        <ApprovalCard
+                            title="Personal details"
+                            complete={sectionComplete.personal}
+                        >
+                            <dl className={FIELD_GRID}>
+                                <ApprovalField
+                                    label="Full name"
+                                    value={customer.personal.fullName}
+                                />
+                                <ApprovalField
+                                    label="IC / passport no"
+                                    value={customer.personal.icPassportNo}
+                                />
+                                <ApprovalField
+                                    label="Mobile no"
+                                    value={customer.personal.mobileNo}
+                                />
+                                <ApprovalField
+                                    label="Alternate phone"
+                                    value={customer.personal.alternatePhone}
+                                />
+                                <ApprovalField
+                                    label="Email"
+                                    value={customer.personal.email}
+                                />
+                            </dl>
+                        </ApprovalCard>
+                    ) : (
+                        <ApprovalCard
+                            title="Company profile"
+                            complete={sectionComplete.company}
+                        >
+                            <dl className={FIELD_GRID}>
+                                <ApprovalField
+                                    label="Business name"
+                                    value={customer.company.businessName}
+                                />
+                                <ApprovalField
+                                    label="Branch name"
+                                    value={customer.company.branchName}
+                                />
+                                <ApprovalField
+                                    label="Nature of business"
+                                    value={customer.company.natureOfBusiness}
+                                />
+                                <ApprovalField
+                                    label="Company registration"
+                                    value={customer.company.companyRegistration}
+                                />
+                                <ApprovalField label="Website / URL">
+                                    {customer.company.website ? (
+                                        <a
+                                            href={customer.company.website}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-ink no-underline hover:text-primary hover:underline"
+                                        >
+                                            {customer.company.website}
+                                        </a>
+                                    ) : (
+                                        "\u2014"
+                                    )}
+                                </ApprovalField>
+                                <ApprovalField
+                                    label="Customer type (requested)"
+                                    value={customer.company.requestedCustomerType}
+                                />
+                            </dl>
+                        </ApprovalCard>
+                    )}
 
-                    <ApprovalCard title="Address & phone">
+                    <ApprovalCard
+                        title="Address & phone"
+                        complete={sectionComplete.address}
+                    >
                         <dl className={FIELD_GRID}>
                             <ApprovalField
                                 label="Address line 1"
@@ -407,65 +507,75 @@ export function CustomerApprovalPage() {
                         </dl>
                     </ApprovalCard>
 
-                    <ApprovalCard title="Billing & tax">
-                        <dl className={FIELD_GRID}>
-                            <ApprovalField
-                                label="Currency"
-                                value={customer.billing.currency}
-                            />
-                            <ApprovalField
-                                label="SST number"
-                                value={customer.billing.sstNumber}
-                            />
-                            <ApprovalField
-                                label="TIN number"
-                                value={customer.billing.tinNumber}
-                            />
-                            <ApprovalField
-                                label="e-Invoice ID"
-                                value={`${customer.billing.einvoiceIdType ?? "\u2014"} \u00b7 ${customer.billing.einvoiceIdValue ?? "\u2014"}`}
-                            />
-                            <ApprovalField
-                                label="Credit terms"
-                                value={customer.billing.creditTerms}
-                            />
-                            <ApprovalField
-                                label={"Invoice frequency \u00b7 billing cycle"}
-                                value={`${customer.billing.invoiceFrequency} \u00b7 ${customer.billing.billingCycle}`}
-                            />
-                            <ApprovalField
-                                label="Service tax B2B exempted"
-                                value={
-                                    customer.billing.serviceTaxB2bExempted
-                                        ? "Yes"
-                                        : "No"
-                                }
-                            />
-                            <ApprovalField
-                                label="Tonnage"
-                                value={customer.billing.tonnage}
-                            />
-                        </dl>
-                    </ApprovalCard>
+                    {!isIndividual && (
+                        <>
+                            <ApprovalCard
+                                title="Billing & tax"
+                                complete={sectionComplete.billing}
+                            >
+                                <dl className={FIELD_GRID}>
+                                    <ApprovalField
+                                        label="Currency"
+                                        value={customer.billing.currency}
+                                    />
+                                    <ApprovalField
+                                        label="SST number"
+                                        value={customer.billing.sstNumber}
+                                    />
+                                    <ApprovalField
+                                        label="TIN number"
+                                        value={customer.billing.tinNumber}
+                                    />
+                                    <ApprovalField
+                                        label="e-Invoice ID"
+                                        value={`${customer.billing.einvoiceIdType ?? "\u2014"} \u00b7 ${customer.billing.einvoiceIdValue ?? "\u2014"}`}
+                                    />
+                                    <ApprovalField
+                                        label="Credit terms"
+                                        value={customer.billing.creditTerms}
+                                    />
+                                    <ApprovalField
+                                        label={"Invoice frequency \u00b7 billing cycle"}
+                                        value={`${customer.billing.invoiceFrequency} \u00b7 ${customer.billing.billingCycle}`}
+                                    />
+                                    <ApprovalField
+                                        label="Service tax B2B exempted"
+                                        value={
+                                            customer.billing.serviceTaxB2bExempted
+                                                ? "Yes"
+                                                : "No"
+                                        }
+                                    />
+                                    <ApprovalField
+                                        label="Tonnage"
+                                        value={customer.billing.tonnage}
+                                    />
+                                </dl>
+                            </ApprovalCard>
 
-                    <ApprovalCard title="Contacts">
-                        <dl className={FIELD_GRID}>
-                            <ApprovalField label="Operation (primary)">
-                                {contactLine(customer.contacts.operation)}
-                            </ApprovalField>
-                            <ApprovalField label="Finance (primary)">
-                                {contactLine(customer.contacts.finance)}
-                            </ApprovalField>
-                            <ApprovalField label="POD (primary)">
-                                {contactLine(customer.contacts.pod)}
-                            </ApprovalField>
-                            <ApprovalField label="Secondary contacts">
-                                {customer.contacts.secondary
-                                    ? contactLine(customer.contacts.secondary)
-                                    : "Not provided"}
-                            </ApprovalField>
-                        </dl>
-                    </ApprovalCard>
+                            <ApprovalCard
+                                title="Contacts"
+                                complete={sectionComplete.contacts}
+                            >
+                                <dl className={FIELD_GRID}>
+                                    <ApprovalField label="Operation (primary)">
+                                        {contactLine(customer.contacts.operation)}
+                                    </ApprovalField>
+                                    <ApprovalField label="Finance (primary)">
+                                        {contactLine(customer.contacts.finance)}
+                                    </ApprovalField>
+                                    <ApprovalField label="POD (primary)">
+                                        {contactLine(customer.contacts.pod)}
+                                    </ApprovalField>
+                                    <ApprovalField label="Secondary contacts">
+                                        {customer.contacts.secondary
+                                            ? contactLine(customer.contacts.secondary)
+                                            : "Not provided"}
+                                    </ApprovalField>
+                                </dl>
+                            </ApprovalCard>
+                        </>
+                    )}
                 </div>
 
                 <aside className="flex min-w-0 flex-col gap-4">
@@ -473,10 +583,12 @@ export function CustomerApprovalPage() {
                         settings={settings}
                         onChange={updateSetting}
                     />
-                    <PodSettingsCard
-                        settings={settings}
-                        onChange={updateSetting}
-                    />
+                    {!isIndividual && (
+                        <PodSettingsCard
+                            settings={settings}
+                            onChange={updateSetting}
+                        />
+                    )}
                 </aside>
             </div>
 

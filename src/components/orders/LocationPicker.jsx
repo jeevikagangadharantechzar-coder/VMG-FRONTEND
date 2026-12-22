@@ -571,7 +571,7 @@ export function LocationPicker({
             {showMap && (
                 <div className="overflow-hidden rounded-control border border-line bg-surface">
                     <div
-                        className={cn("relative", !interactive && "cursor-pointer")}
+                        className={cn("relative isolate", !interactive && "cursor-pointer")}
                         title={interactive ? undefined : "Open full map"}
                         onClick={() => {
                             if (!interactive) openExpandedMap();
@@ -833,7 +833,7 @@ export function LocationPicker({
                             </div>
                         </aside>
 
-                        <div className="relative min-h-[280px] flex-1 md:min-h-0">
+                        <div className="relative isolate min-h-[280px] flex-1 md:min-h-0">
                             <MapContainer
                                 key="expanded"
                                 center={
