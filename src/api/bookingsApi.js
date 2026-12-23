@@ -1,26 +1,12 @@
 import { apiClient } from "./client";
 import { toQuery } from "./query";
 
-// Admin web — Trips (planner), backend module: Bookings (/api/bookings).
-// The backend renamed this section from "Orders" to "Trips" (commit
-// "change from order to trip rename"); the HTTP paths stayed /bookings.
-// Postman section "E. BOOKING › 2. Admin web - Trips (planner)":
-//   O1 list, O2 get, O3 create, O4 edit, O5 confirm, O6 assign, O7 reject
-//   (+ O8 cancel, O9 complete from the "Finish" section). Function names
-//   keep the *Order wording the pages already use.
-// Backend responses are { success, message, data, meta? } — unwrap `data`
-// here (same pattern as customersApi.js) so pages receive the payload directly.
 const unwrap = (response) => response?.data ?? null;
 
 async function request(path, options) {
     return unwrap(await apiClient(path, options));
 }
 
-/* ---------- Backend <-> frontend vocabularies ---------- */
-
-// Backend booking statuses -> the UI status vocabulary the orders screens
-// already render (tabs, badges, timeline). The raw backend status is kept
-// on `apiStatus` so actions can be gated on the real workflow state.
 export const BOOKING_STATUS_TO_UI = {
     PENDING_REVIEW: "new",
     CONFIRMED: "priced",
@@ -33,8 +19,6 @@ export const BOOKING_STATUS_TO_UI = {
     REJECTED: "rejected",
 };
 
-// UI trip types (dropdowns) <-> backend codes validated against the
-// `trip.trip_types` setting (ONE_WAY | TWO_WAY | CONSOLE).
 export const TRIP_TYPE_TO_CODE = {
     "1 way": "ONE_WAY",
     "2 way": "TWO_WAY",
@@ -44,7 +28,6 @@ export const CODE_TO_TRIP_TYPE = Object.fromEntries(
     Object.entries(TRIP_TYPE_TO_CODE).map(([label, code]) => [code, label]),
 );
 
-// Goods types: backend codes (setting `trip.goods_types`) <-> UI labels.
 export const GOODS_TYPE_TO_CODE = {
     Loose: "LOOSE",
     Pallet: "PALLET",
@@ -60,19 +43,12 @@ const titleCase = (value = "") =>
         .replace(/(^|[\s_])\w/g, (m) => m.toUpperCase())
         .replace(/_/g, " ");
 
-/* ---------- Response shaping ---------- */
-
-// One backend stop -> the stop shape the orders UI renders (label/address
-// for the table + review) while keeping the structured fields the PUT
-// payload is rebuilt from.
 function normalizeStop(stop) {
     const place = [stop.locationName, stop.address].filter(Boolean).join(", ");
     const cityState = [stop.city, stop.state]
         .filter(Boolean)
         .map(titleCase)
         .join(", ");
-    // Prefer the place/business name the user picked: Photon's `city` can be
-    // a taluk (e.g. Peraiyur / Samathuvapuram) that looks like a wrong place.
     const titleCityState = [stop.locationName || stop.city, stop.state]
         .filter(Boolean)
         .map(titleCase)
@@ -109,9 +85,6 @@ function joinAddress(stop) {
         .join(", ");
 }
 
-// Map one backend booking (list item or detail) onto the shape the orders
-// screens were built against, keeping the raw booking alongside (`raw`) for
-// payload rebuilding and status gating.
 export function normalizeBooking(booking) {
     if (!booking) return null;
 
@@ -125,8 +98,6 @@ export function normalizeBooking(booking) {
     const price = booking.pricing?.price ?? null;
 
     return {
-        // UI identity: bookingCode is what planners quote (e.g. TRP-00042);
-        // the numeric backend id drives every API call and route param.
         id: booking.bookingCode ?? String(booking.id),
         bookingId: booking.id,
         bookingCode: booking.bookingCode,
@@ -160,8 +131,6 @@ export function normalizeBooking(booking) {
         billing: booking.billing ?? null,
         driver: booking.driver ?? null,
         truckNo: booking.truckNo ?? "",
-        // Trucks master record the trip is assigned to ({ id, truckNo, type,
-        // capacityTonnes }); truckId drives a reassign without a lookup.
         truck: booking.truck ?? null,
         truckId: booking.truck?.id ?? null,
         truckType: booking.truck?.type ?? null,
@@ -178,8 +147,6 @@ export function normalizeBooking(booking) {
             phone: booking.customer?.phone ?? "",
             email: "",
         },
-        // Raw backend routes (structured stops) — the O4 edit payload is
-        // rebuilt from these so extra stops survive a planner edit intact.
         routes,
         progress: booking.progress ?? null,
         timeline: booking.timeline ?? null,
@@ -188,11 +155,6 @@ export function normalizeBooking(booking) {
     };
 }
 
-/* ---------- Request payloads ---------- */
-
-// LocationPicker stop -> backend stop. The backend needs either a
-// savedLocationId or address + city + state, so empty fields are omitted
-// (the API then answers with a precise validation error).
 export function toStopPayload(stop) {
     const payload = {};
     const fields = {
@@ -212,7 +174,6 @@ export function toStopPayload(stop) {
     return payload;
 }
 
-// Shared body for O3 (create) and O4 (edit): { loadingAt, routes, load, notes }.
 export function toBookingBody({ loadingAt, routes, tonnage, goodsType, manpower, notes }) {
     return {
         loadingAt:
@@ -230,12 +191,7 @@ export function toBookingBody({ loadingAt, routes, tonnage, goodsType, manpower,
     };
 }
 
-/* ---------- Endpoints (O1–O9) ---------- */
-
 export const bookingsApi = {
-    // O1: GET /api/bookings?status=&customerId=&driverId=&source=&from=&to=&search=&page=&limit=
-    // `status` accepts a comma list (e.g. "ACCEPTED,IN_TRANSIT"). meta carries
-    // total/page/limit/totalPages plus `counts` per backend status (tab badges).
     listOrders: async ({
         page = 1,
         limit = 10,
@@ -258,21 +214,15 @@ export const bookingsApi = {
         };
     },
 
-    // O2: GET /api/bookings/:id (detail incl. routes + timeline)
     getOrder: async (id) =>
         normalizeBooking(await request(`/bookings/${id}`)),
 
-    // O3: POST /api/bookings — new order for an (ACTIVE) customer.
-    // `payload` is built with toBookingBody() plus customerId; send tripType +
-    // price together to create it straight away as CONFIRMED.
     createOrder: (payload) =>
         request("/bookings", { method: "POST", body: payload }).then(normalizeBooking),
 
-    // O4: PUT /api/bookings/:id — planner edit (routes/load/schedule/notes).
     updateOrder: (id, payload) =>
         request(`/bookings/${id}`, { method: "PUT", body: payload }).then(normalizeBooking),
 
-    // O5: POST /api/bookings/:id/confirm — price + trip type (permission trips.convert)
     confirmOrder: (id, { tripType, price, plannerNote }) =>
         request(`/bookings/${id}/confirm`, {
             method: "POST",
@@ -289,8 +239,8 @@ export const bookingsApi = {
     // must belong to an existing ACTIVE truck large enough for the load —
     // the backend answers "Truck not found. Add it under Trucks first"
     // otherwise. At least one of truckId / truckNo is required.
-    assignOrder: (id, { driverId, truckId, truckNo, tripType }) => {
-        const body = { driverId: Number(driverId), ...(tripType ? { tripType } : {}) };
+    assignOrder: (id, { driverId, truckId, truckNo }) => {
+        const body = { driverId: Number(driverId) };
         if (truckId != null && truckId !== "") {
             body.truckId = Number(truckId);
         } else if (truckNo) {
@@ -302,21 +252,18 @@ export const bookingsApi = {
         }).then(normalizeBooking);
     },
 
-    // O7: POST /api/bookings/:id/reject — reason required (min 3 chars)
     rejectOrder: (id, reason) =>
         request(`/bookings/${id}/reject`, {
             method: "POST",
             body: { reason },
         }).then(normalizeBooking),
 
-    // O8: POST /api/bookings/:id/cancel — admin cancel, reason required
     cancelOrder: (id, reason) =>
         request(`/bookings/${id}/cancel`, {
             method: "POST",
             body: { reason },
         }).then(normalizeBooking),
 
-    // O9: POST /api/bookings/:id/complete — close a delivered trip (POD checked)
     completeOrder: (id, note) =>
         request(`/bookings/${id}/complete`, {
             method: "POST",

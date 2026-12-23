@@ -38,7 +38,6 @@ export const NAV_SECTIONS = [
                 label: "Trips",
                 icon: ClipboardList,
                 permission: "bookings.view",
-                badge: 15,
                 description:
                     "Bookings requests from the customer app and trips keyed in by planners.",
             },
@@ -47,7 +46,6 @@ export const NAV_SECTIONS = [
                 label: "Dispatch",
                 icon: Route,
                 permission: "trips.view",
-                badge: 16,
                 description: "Assign drivers and trucks to confirmed trips.",
             },
             {
@@ -62,7 +60,6 @@ export const NAV_SECTIONS = [
                 label: "POD review",
                 icon: ClipboardCheck,
                 permission: "pods.view",
-                badge: 4,
                 description: "Verify proof of delivery documents.",
             },
             {
@@ -70,7 +67,6 @@ export const NAV_SECTIONS = [
                 label: "Tickets",
                 icon: Ticket,
                 permission: "tickets.view",
-                badge: 12,
                 description: "Track support tickets and resolve issues.",
             },
         ],
@@ -84,7 +80,6 @@ export const NAV_SECTIONS = [
                 label: "Billing",
                 icon: ReceiptText,
                 permission: "invoices.view",
-                badge: 6,
                 description: "Raise invoices and send them to customers.",
             },
             {
@@ -92,7 +87,6 @@ export const NAV_SECTIONS = [
                 label: "Invoices & payments",
                 icon: Wallet,
                 permission: "payments.view",
-                badge: 11,
                 description: "Record customer payments and outstanding dues.",
             },
             {
@@ -114,7 +108,6 @@ export const NAV_SECTIONS = [
                 label: "Customers",
                 icon: Users,
                 permission: "customers.view",
-                badge: 1,
                 description: "Manage customer accounts and contacts.",
             },
             {

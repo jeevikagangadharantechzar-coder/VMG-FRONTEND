@@ -8,7 +8,6 @@ async function request(path, options) {
 }
 
 export const permissionsApi = {
-    // GET /api/permissions?grouped=true
     listPermissions: async ({ module, grouped = true } = {}) => {
         const response = await apiClient(`/permissions${toQuery({ module, grouped: grouped ? "true" : "false" })}`);
         return response?.data ?? [];

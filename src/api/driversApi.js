@@ -23,7 +23,6 @@ export const driversApi = {
         return driverRoleIdPromise;
     },
 
-    // Planner assign list: GET /drivers
     listAssignableDrivers: async ({ page = 1, limit = 10, search, status } = {}) => {
         const response = await apiClient(
             `/drivers${toQuery({ page, limit, search, status })}`,

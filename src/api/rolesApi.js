@@ -8,7 +8,6 @@ async function request(path, options) {
 }
 
 export const rolesApi = {
-    // GET /api/roles
     listRoles: async ({
         page = 1,
         limit = 100,
@@ -21,7 +20,6 @@ export const rolesApi = {
         return { items: response?.data ?? [], meta: response?.meta ?? null };
     },
 
-    // GET /api/roles/:id
     getRole: (id) => request(`/roles/${id}`),
 
     createRole: (payload) =>
@@ -30,7 +28,6 @@ export const rolesApi = {
     updateRole: (id, payload) =>
         request(`/roles/${id}`, { method: "PUT", body: payload }),
 
-    // PUT /api/roles/:id/permissions
     setRolePermissions: (id, permissions) =>
         request(`/roles/${id}/permissions`, {
             method: "PUT",

@@ -68,7 +68,7 @@ function AvailabilityBadge({ badge }) {
  * master list (GET /trucks) — both real records identified by `id`; the
  * assign call sends truckId.
  */
-export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onConsole, sending = false }) {
+export function AssignTripDrawer({ trip, drivers, trucks, optionsLoading = false, onClose, onSend, onConsole, sending = false }) {
     const driverValue = (driver) => String(driver.id ?? driver.name);
 
     const driverOptions = useMemo(() => {
@@ -120,17 +120,12 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
         driverOptions.find((driver) => driver.status === "available")?.id ??
         "";
 
-    // The backend rejects a truck whose capacity is below the load
-    // tonnage; disable those here instead of failing on send.
-    const isTooSmall = (option) =>
-        trip?.tonnage != null &&
-        option.capacityTonnes != null &&
-        Number(option.capacityTonnes) < Number(trip.tonnage);
-
+    // T1 /trucks is called with minCapacity=trip tonnage, so the backend
+    // already limits the list to trucks that can carry this load.
     const initialTruck =
         truckOptions.find(
-            (truck) => truck.value === trip?.truck && truck.available && !isTooSmall(truck),
-        )?.value ?? truckOptions.find((truck) => truck.available && !isTooSmall(truck))?.value ?? "";
+            (truck) => truck.value === trip?.truck && truck.available,
+        )?.value ?? truckOptions.find((truck) => truck.available)?.value ?? "";
 
     const [tripType, setTripType] = useState(
         () => TRIP_TYPES.find((type) => type.code === trip?.tripTypeCode)?.id ?? "one-way",
@@ -159,6 +154,19 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
     const selectedTruck = truckOptions.find((item) => item.value === truck);
     const firstName = selectedDriver?.name?.split(" ")[0] ?? "";
     const isConsole = tripType === "console";
+    // Show the load tonnage as a highlighted chip in the header — the
+    // planner's truck check depends on it, so it must stand out from the
+    // rest of the trip meta.
+    const cargoParts = String(trip?.cargo ?? "")
+        .split(" · ")
+        .filter(Boolean);
+    const weightPart =
+        cargoParts.find((part) => /^\d+(?:\.\d+)?\s*t$/i.test(part)) ?? null;
+    const tonnageLabel =
+        trip?.tonnage != null ? `${trip.tonnage} t` : weightPart;
+    const cargoDetail = cargoParts
+        .filter((part) => part !== weightPart && part !== tonnageLabel)
+        .join(" · ");
     const canSend = Boolean(selectedDriver && truck) && !sending;
 
     const handleAction = () => {
@@ -211,9 +219,28 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                         >
                             Assign driver &amp; truck
                         </h2>
-                        <p className="m-0 mt-1 text-[13px] leading-4 text-ink-muted">
-                            {trip?.orderId} · {trip?.pickup} · {trip?.cargo} ·{" "}
-                            {trip?.from} → {trip?.to}
+                        <p className="m-0 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-4 text-ink-muted">
+                            <span>{trip?.orderId}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{trip?.pickup}</span>
+                            {tonnageLabel && (
+                                <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="inline-flex items-center rounded-md bg-primary-soft px-1.5 py-0.5 text-[12px] leading-none font-bold text-primary">
+                                        {tonnageLabel}
+                                    </span>
+                                </>
+                            )}
+                            {cargoDetail && (
+                                <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{cargoDetail}</span>
+                                </>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            <span>
+                                {trip?.from} → {trip?.to}
+                            </span>
                         </p>
                     </div>
                     <button
@@ -247,8 +274,9 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                         >
                             {driverOptions.length === 0 && (
                                 <p className="m-0 rounded-xl border border-line-soft bg-surface-subtle px-3.5 py-3 text-[12.5px] leading-5 text-ink-muted">
-                                    No drivers could be loaded. Check that active
-                                    driver accounts exist, then reopen this drawer.
+                                    {optionsLoading
+                                        ? "Loading drivers…"
+                                        : "No drivers could be loaded. Check that active driver accounts exist, then reopen this drawer."}
                                 </p>
                             )}
                             {driverOptions.map((option) => {
@@ -313,14 +341,14 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                         >
                             {truckOptions.length === 0 && (
                                 <p className="m-0 rounded-xl border border-line-soft bg-surface-subtle px-3.5 py-3 text-[12.5px] leading-5 text-ink-muted">
-                                    No trucks could be loaded. Add trucks under
-                                    Master data &gt; Trucks, then reopen this drawer.
+                                    {optionsLoading
+                                        ? "Loading trucks…"
+                                        : "No active trucks can carry this load. Add a suitable truck under Master data > Trucks, then reopen this drawer."}
                                 </p>
                             )}
                             {truckOptions.map((option) => {
                                 const checked = option.value === truck;
-                                const tooSmall = isTooSmall(option);
-                                const enabled = option.available && !tooSmall;
+                                const enabled = option.available;
 
                                 return (
                                     <button
@@ -354,9 +382,6 @@ export function AssignTripDrawer({ trip, drivers, trucks, onClose, onSend, onCon
                                             </span>
                                             <span className="mt-0.5 block text-[13px] leading-4 text-ink-muted">
                                                 {option.detail}
-                                                {tooSmall
-                                                    ? ` · Too small for ${trip.tonnage} t load`
-                                                    : ""}
                                             </span>
                                         </span>
                                     </button>

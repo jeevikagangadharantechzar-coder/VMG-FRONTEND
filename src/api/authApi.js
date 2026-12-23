@@ -7,7 +7,6 @@ async function request(path, options) {
 }
 
 export const authApi = {
-    // POST /api/auth/login
     login: ({ email, password }) =>
         request("/auth/login", {
             method: "POST",
@@ -16,21 +15,17 @@ export const authApi = {
             skipAuthRedirect: true,
         }),
 
-    // GET /api/auth/me
     getMe: () => request("/auth/me"),
 
-    // PUT /api/auth/me -> updated profile
     updateProfile: (payload) =>
         request("/auth/me", { method: "PUT", body: payload }),
 
-    // PUT /api/auth/change-password -> { token, tokenType, expiresIn }
     changePassword: ({ currentPassword, newPassword, confirmPassword }) =>
         request("/auth/change-password", {
             method: "PUT",
             body: { currentPassword, newPassword, confirmPassword },
         }),
 
-    // POST /api/auth/forgot-password
     forgotPassword: ({ email }) =>
         request("/auth/forgot-password", {
             method: "POST",
@@ -39,7 +34,6 @@ export const authApi = {
             skipAuthRedirect: true,
         }),
 
-    // POST /api/auth/reset-password
     resetPassword: ({ token, newPassword, confirmPassword }) =>
         request("/auth/reset-password", {
             method: "POST",
@@ -48,6 +42,5 @@ export const authApi = {
             skipAuthRedirect: true,
         }),
 
-    // POST /api/auth/logout (JWTs are stateless; the client drops the token)
     logout: () => request("/auth/logout", { method: "POST" }),
 };

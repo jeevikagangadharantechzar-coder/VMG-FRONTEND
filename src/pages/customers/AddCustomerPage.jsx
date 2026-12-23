@@ -8,11 +8,11 @@ import { Alert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
 import { PasswordField } from "../../components/ui/PasswordField";
 import { PasswordRequirements } from "../../components/ui/PasswordRequirements";
+import { FilterTabs } from "../../components/ui/FilterTabs";
 import { TextField } from "../../components/ui/TextField";
 import { usePasswordPolicy } from "../../hooks/usePasswordPolicy";
 import { ToggleSwitch } from "../../components/ui/ToggleSwitch";
 import { customersApi } from "../../api/customersApi";
-import { cn } from "../../utils/cn";
 import { resolveAssetUrl } from "../../utils/assetUrl";
 import {
     buildCreateCustomerPayload,
@@ -553,45 +553,16 @@ export function AddCustomerPage() {
                 )}
 
                 {/* Section tabs — one section at a time */}
-                <div
-                    className="mb-4 flex gap-2 overflow-x-auto border-b border-line-soft"
-                    role="tablist"
-                    aria-label="Customer sections"
-                >
-                    {tabs.map((tab) => {
-                        const isActive = tab.id === activeTab;
-                        const hasError = (errorCountsByTab[tab.id] ?? 0) > 0;
-                        return (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={isActive}
-                                onClick={() => setActiveTab(tab.id)}
-                                className={cn(
-                                    "relative inline-flex shrink-0 items-center gap-2 px-3 pt-2 pb-2.5 text-[15px] font-semibold transition-colors",
-                                    "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/25",
-                                    isActive ? "text-primary" : "text-ink-muted hover:text-ink",
-                                )}
-                            >
-                                {tab.label}
-                                {hasError && (
-                                    <span
-                                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger"
-                                        title="Has errors"
-                                        aria-label="Has errors"
-                                    />
-                                )}
-                                {isActive && (
-                                    <span
-                                        className="absolute right-0 bottom-[-1px] left-0 h-0.5 rounded-full bg-primary"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
+                <FilterTabs
+                    className="mb-4"
+                    tabs={tabs.map((tab) => ({
+                        ...tab,
+                        showError: (errorCountsByTab[tab.id] ?? 0) > 0,
+                    }))}
+                    activeTab={activeTab}
+                    onChange={setActiveTab}
+                    ariaLabel="Customer sections"
+                />
 
                 {activeTab === "profile" && (
                     isCompany ? (

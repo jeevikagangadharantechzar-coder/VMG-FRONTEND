@@ -8,7 +8,6 @@ async function request(path, options) {
 }
 
 export const usersApi = {
-    // GET /api/users
     listUsers: async ({
         page = 1,
         limit = 10,

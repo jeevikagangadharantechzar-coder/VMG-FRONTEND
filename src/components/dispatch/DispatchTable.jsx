@@ -61,9 +61,8 @@ const COLUMNS = [
                     {trip.driver}
                 </p>
                 <p
-                    className={`m-0 mt-0.5 text-[11.5px] leading-4 whitespace-nowrap ${
-                        trip.status === "rejected" ? "text-danger" : "text-ink-muted"
-                    }`}
+                    className={`m-0 mt-0.5 text-[11.5px] leading-4 whitespace-nowrap ${trip.status === "rejected" ? "text-danger" : "text-ink-muted"
+                        }`}
                 >
                     {trip.truckNote}
                 </p>
@@ -77,9 +76,8 @@ const COLUMNS = [
         render: (trip) => (
             <div>
                 <p
-                    className={`m-0 text-[12px] leading-4 font-semibold whitespace-nowrap ${
-                        WINDOW_TEXT_TONES[trip.window.tone] ?? "text-ink-muted"
-                    }`}
+                    className={`m-0 text-[12px] leading-4 font-semibold whitespace-nowrap ${WINDOW_TEXT_TONES[trip.window.tone] ?? "text-ink-muted"
+                        }`}
                 >
                     {trip.window.label}
                 </p>

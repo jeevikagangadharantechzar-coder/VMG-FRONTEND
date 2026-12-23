@@ -1,8 +1,7 @@
 import { Download, Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { customersApi } from "../../api/customersApi";
 import { OrdersTable } from "../../components/orders/OrdersTable";
 import { OrdersTabs } from "../../components/orders/OrdersTabs";
 import { OrdersToolbar } from "../../components/orders/OrdersToolbar";
@@ -46,30 +45,6 @@ export function OrdersPage() {
         refreshKey,
     } = useSelector(selectOrders);
 
-    // Customer dropdown options come from ACTIVE customers (O3 requires an
-    // active customerId); falls back to customers on the current page.
-    const [customerOptions, setCustomerOptions] = useState([]);
-
-    useEffect(() => {
-        let cancelled = false;
-        customersApi.listCustomers({ page: 1, limit: 100, status: "ACTIVE" })
-            .then(({ items }) => {
-                if (cancelled) return;
-                setCustomerOptions(
-                    (items ?? []).map((customer) => ({
-                        value: customer.id,
-                        label: customer.displayName,
-                    })),
-                );
-            })
-            .catch((fetchError) => {
-                console.error("Failed to fetch customer options:", fetchError);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [refreshKey]);
-
     // Debounce keystrokes so each pause fetches once, not per character.
     const debouncedSearch = useDebouncedValue(search);
 
@@ -86,14 +61,18 @@ export function OrdersPage() {
     }, [dispatch, meta, page]);
 
     const counts = useMemo(() => getOrderTabCounts(meta?.counts), [meta]);
+    // Customer filter options come from the bookings already returned by
+    // GET /bookings (each row carries customerId + customer displayName), so
+    // no separate /customers request is needed on this screen.
     const customers = useMemo(() => {
-        if (customerOptions.length > 0) return customerOptions;
         const seen = new Map();
         list.forEach((order) => {
-            if (order.customerId != null) seen.set(order.customerId, order.customer);
+            if (order.customerId != null && order.customer) {
+                seen.set(order.customerId, order.customer);
+            }
         });
         return [...seen.entries()].map(([value, label]) => ({ value, label }));
-    }, [customerOptions, list]);
+    }, [list]);
 
     const visibleOrders = list;
 

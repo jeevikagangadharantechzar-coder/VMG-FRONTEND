@@ -1,4 +1,3 @@
-// skipping empty values and the "all" sentinel
 export function toQuery(params = {}) {
     const search = new URLSearchParams();
 

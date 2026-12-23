@@ -51,7 +51,7 @@ export function NotificationsProvider({ children }) {
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let buffer = "";
-                for (;;) {
+                for (; ;) {
                     const { done, value } = await reader.read();
                     if (done) break;
                     buffer += decoder.decode(value, { stream: true });
@@ -105,12 +105,12 @@ export function NotificationsProvider({ children }) {
     useEffect(() => {
         if (!token) return undefined;
         let active = true;
-        let stop = () => {};
+        let stop = () => { };
         enablePush()
             .then((state) => active && setPushState(state))
-            .catch(() => {});
+            .catch(() => { });
         onForegroundMessage((message) => {
-            showDesktopNotification(message).catch(() => {});
+            showDesktopNotification(message).catch(() => { });
         }).then((unsubscribe) => {
             if (active) stop = unsubscribe;
             else unsubscribe();
@@ -132,7 +132,7 @@ export function NotificationsProvider({ children }) {
         async (id) => {
             // The bell only lists unread notifications: a read one goes away at once.
             setItems((current) => current.filter((item) => item.id !== id));
-            await notificationsApi.markRead(id).catch(() => {});
+            await notificationsApi.markRead(id).catch(() => { });
             refresh();
         },
         [refresh],
@@ -140,7 +140,7 @@ export function NotificationsProvider({ children }) {
 
     const markAllRead = useCallback(async () => {
         setItems([]);
-        await notificationsApi.markAllRead().catch(() => {});
+        await notificationsApi.markAllRead().catch(() => { });
         refresh();
     }, [refresh]);
 

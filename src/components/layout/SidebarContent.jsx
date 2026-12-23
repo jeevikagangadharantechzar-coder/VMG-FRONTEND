@@ -19,9 +19,9 @@ export function SidebarContent({ collapsed = false, onNavigate }) {
     // Dispatch badge = trips without a driver's yes yet (the page's first tab).
     // Live tracking badge = trips running now.
     const sections = getVisibleSections(user, {
-        "/orders": ordersTotal ?? 0,
-        "/customers": pendingCustomers,
+        "/orders": ordersTotal,
         "/dispatch": dispatchWaiting,
+        "/customers": pendingCustomers,
         "/tracking": inTransit,
     });
 

@@ -12,15 +12,19 @@ import { RejectedTripBanner } from "../../components/dispatch/RejectedTripBanner
 import { TripDetailsDialog } from "../../components/dispatch/TripDetailsDialog";
 import { Alert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
-import { usePermissions } from "../../hooks/usePermissions";
-import { useRouteNoticeToast } from "../../hooks/useRouteNoticeToast";
 import { Card } from "../../components/ui/Card";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { Pagination } from "../../components/ui/Pagination";
+import { usePermissions } from "../../hooks/usePermissions";
+import { useRouteNoticeToast } from "../../hooks/useRouteNoticeToast";
 import {
     toDispatchDriverOption,
     toDispatchTrip,
     toDispatchTruckOption,
 } from "../../utils/dispatch";
+
+const DEFAULT_PAGE_SIZE = 10;
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
 
 function loadErrorMessage(error, fallback = "Could not load the dispatch queue.") {
     return error?.errors?.map((entry) => entry.message).filter(Boolean).join(" ") ||
@@ -65,6 +69,8 @@ export function DispatchPage() {
     const [trips, setTrips] = useState([]);
     const [loadError, setLoadError] = useState("");
     const [retryKey, setRetryKey] = useState(0);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     // Loading is derived from the completed load key (same pattern as
     // OrderReviewPage) so the effect never sets state synchronously.
     const [loadedKey, setLoadedKey] = useState(-1);
@@ -78,6 +84,8 @@ export function DispatchPage() {
     const [sending, setSending] = useState(false);
     const [viewTrip, setViewTrip] = useState(null);
 
+    // DS1 queue: the backend filters by tab, pages the rows, computes the
+    // response window, decline details and remindedAt, and returns the tab badges.
     useEffect(() => {
         let cancelled = false;
 
@@ -110,7 +118,10 @@ export function DispatchPage() {
                     }
                 }
             } catch (error) {
-                if (!cancelled) setLoadError(loadErrorMessage(error));
+                if (!cancelled) {
+                    setLoadError(loadErrorMessage(error));
+                    setTrips([]);
+                }
             } finally {
                 if (!cancelled) setLoadedKey(retryKey);
             }
@@ -125,6 +136,26 @@ export function DispatchPage() {
         () => trips.filter((trip) => trip.tabs.includes(activeTab)),
         [trips, activeTab],
     );
+
+    const handleTabChange = (tab) => {
+        setActiveTab(tab);
+        setPage(1);
+    };
+
+    const total = visibleTrips.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, totalPages);
+    const startIndex = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+    const endIndex = Math.min(currentPage * pageSize, total);
+    const pagedTrips = visibleTrips.slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize,
+    );
+
+    const handlePageSizeChange = (size) => {
+        setPageSize(size);
+        setPage(1);
+    };
 
     const rejectedTrip = visibleTrips.find(
         (trip) => trip.status === "rejected",
@@ -219,7 +250,7 @@ export function DispatchPage() {
             <DispatchTabs
                 activeTab={activeTab}
                 counts={counts}
-                onChange={setActiveTab}
+                onChange={handleTabChange}
             />
 
             <div className="mt-4 flex flex-col gap-3">
@@ -252,7 +283,7 @@ export function DispatchPage() {
                         </p>
                     ) : (
                         <DispatchTable
-                            trips={visibleTrips}
+                            trips={pagedTrips}
                             remindingId={remindingId}
                             openingId={openingId}
                             onReassign={(trip) => openAssign(trip)}
@@ -261,12 +292,23 @@ export function DispatchPage() {
                         />
                     )}
 
-                    <div className="border-t border-line-soft px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3">
                         <p className="m-0 text-[12px] text-ink-muted" aria-live="polite">
-                            Assigning sends the trip to the driver, who has 3 hours to
-                            accept or reject with a reason. Rejected trips return to
-                            assignment for a new driver and truck.
+                            {loading
+                                ? "Loading dispatch queue…"
+                                : total === 0
+                                    ? "No trips in this queue"
+                                    : `Showing ${startIndex}–${endIndex} of ${total} trips`}
                         </p>
+
+                        <Pagination
+                            page={currentPage}
+                            totalPages={totalPages}
+                            onChange={setPage}
+                            pageSize={pageSize}
+                            pageSizeOptions={PAGE_SIZE_OPTIONS}
+                            onPageSizeChange={handlePageSizeChange}
+                        />
                     </div>
                 </Card>
             </div>

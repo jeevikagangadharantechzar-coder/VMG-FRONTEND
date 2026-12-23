@@ -31,7 +31,6 @@ const REASON_PLACEHOLDERS = {
         "For example: the business could not be verified or the delivery address is out of our service area.",
 };
 
-/** Approve, request-changes and reject confirmation flow for a pending customer. */
 export function ApprovalDecisionDialog({
     action,
     customerName,
@@ -127,11 +126,10 @@ export function ApprovalDecisionDialog({
                             aria-describedby={
                                 error ? "approval-reason-error" : undefined
                             }
-                            className={`w-full resize-none rounded-control border bg-surface px-3 py-2.5 text-[14px] leading-5 text-ink placeholder:text-ink-muted/70 focus:ring-2 focus:outline-none ${
-                                error
+                            className={`w-full resize-none rounded-control border bg-surface px-3 py-2.5 text-[14px] leading-5 text-ink placeholder:text-ink-muted/70 focus:ring-2 focus:outline-none ${error
                                     ? "border-danger focus:border-danger focus:ring-danger/15"
                                     : "border-line focus:border-primary focus:ring-primary/15"
-                            }`}
+                                }`}
                         />
                         <div className="flex items-start justify-between gap-3">
                             {error ? (
