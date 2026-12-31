@@ -22,6 +22,11 @@ import { DriverDetailPage } from "./pages/drivers/DriverDetailPage";
 import { TrucksPage } from "./pages/trucks/TrucksPage";
 import { TruckDetailPage } from "./pages/trucks/TruckDetailPage";
 import { TrackingPage } from "./pages/tracking/TrackingPage";
+import { PodsPage } from "./pages/pods/PodsPage";
+import { PodReviewPage } from "./pages/pods/PodReviewPage";
+import { BillingPage } from "./pages/billing/BillingPage";
+import { InvoiceDetailPage } from "./pages/billing/InvoiceDetailPage";
+import { InvoicesPage } from "./pages/billing/InvoicesPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { RolesPermissionsPage } from "./pages/settings/RolesPermissionsPage";
 import { ChangePasswordPage } from "./pages/auth/ChangePasswordPage";
@@ -142,6 +147,41 @@ export function AppRoutes() {
                 }
                 />
 
+                <Route path="/pods" element={
+                    <PermissionRoute permission="pods.view">
+                        <PodsPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/pods/:tripId" element={
+                    <PermissionRoute permission="pods.view">
+                        <PodReviewPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/billing" element={
+                    <PermissionRoute permission="invoices.view">
+                        <BillingPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/billing/invoices/:invoiceId" element={
+                    <PermissionRoute permission="invoices.view">
+                        <InvoiceDetailPage />
+                    </PermissionRoute>
+                }
+                />
+
+                <Route path="/invoices" element={
+                    <PermissionRoute permission="payments.view">
+                        <InvoicesPage />
+                    </PermissionRoute>
+                }
+                />
+
                 <Route path="/settings" element={
                     <PermissionRoute permission="settings.view">
                         <SettingsPage />
@@ -226,6 +266,9 @@ export function AppRoutes() {
                             "/orders",
                             "/dispatch",
                             "/tracking",
+                            "/pods",
+                            "/billing",
+                            "/invoices",
                             "/settings",
                             "/settings/roles",
                             "/customers",

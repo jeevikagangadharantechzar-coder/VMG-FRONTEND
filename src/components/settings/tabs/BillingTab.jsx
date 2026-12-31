@@ -26,6 +26,8 @@ function toForm(settings) {
         creditTermsDays: String(
             getSetting(settings, "billing.default_credit_terms_days", 30),
         ),
+        serviceTax: String(getSetting(settings, "billing.service_tax_percent", 6)),
+        bankDetails: String(getSetting(settings, "billing.bank_details", "")),
     };
 }
 
@@ -55,12 +57,18 @@ export function BillingTab({ settings, loading, onSave, canUpdate }) {
             return;
         }
         if (!/^[A-Za-z0-9-]{2,10}$/.test(form.invoicePrefix.trim())) {
-            setError("Invoice prefix must be 2â€“10 letters, numbers or dashes.");
+            setError("Invoice prefix must be 2 to 10 letters, numbers or dashes.");
             return;
         }
         const creditTerms = toNumber(form.creditTermsDays, -1);
         if (creditTerms < 0 || creditTerms > 180) {
             setError("Credit terms must be between 0 and 180 days.");
+            return;
+        }
+
+        const serviceTax = toNumber(form.serviceTax, -1);
+        if (serviceTax < 0 || serviceTax > 100) {
+            setError("Service tax must be between 0 and 100 %.");
             return;
         }
 
@@ -75,6 +83,8 @@ export function BillingTab({ settings, loading, onSave, canUpdate }) {
                 "general.timezone": form.timezone,
                 "billing.invoice_prefix": form.invoicePrefix.trim().toUpperCase(),
                 "billing.default_credit_terms_days": creditTerms,
+                "billing.service_tax_percent": serviceTax,
+                "billing.bank_details": form.bankDetails.trim(),
             });
             toast.success("Billing settings saved.");
         } catch (requestError) {
@@ -172,9 +182,39 @@ export function BillingTab({ settings, loading, onSave, canUpdate }) {
                             max="180"
                             value={form.creditTermsDays}
                             onChange={(event) => update("creditTermsDays", event.target.value)}
-                            hint="Days customers have to settle an invoice."
+                            hint="Invoices use each customer's own credit terms (set on the customer)."
                             disabled={loading || !canUpdate}
                         />
+
+                        <TextField
+                            id="billing-service-tax"
+                            label="Service tax (SST) %"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            value={form.serviceTax}
+                            onChange={(event) => update("serviceTax", event.target.value)}
+                            hint="Added to every invoice. Customers marked as service tax exempted pay 0."
+                            disabled={loading || !canUpdate}
+                        />
+
+                        <div className="flex flex-col gap-1.5">
+                            <label htmlFor="billing-bank-details" className="text-[13px] leading-[18px] font-semibold text-ink-soft">
+                                Bank details on invoices
+                            </label>
+                            <textarea
+                                id="billing-bank-details"
+                                rows={3}
+                                maxLength={500}
+                                value={form.bankDetails}
+                                onChange={(event) => update("bankDetails", event.target.value)}
+                                placeholder={"Maybank · VMG Transport Sdn Bhd\nAccount 5123 4567 8901"}
+                                disabled={loading || !canUpdate}
+                                className="w-full resize-none rounded-control border border-line bg-surface px-3 py-2.5 text-[14px] leading-5 text-ink placeholder:text-ink-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted"
+                            />
+                            <p className="m-0 text-[12px] leading-4 text-ink-muted">Printed on invoices and in invoice emails.</p>
+                        </div>
 
                         <div className="rounded-lg border border-line-soft bg-surface-subtle px-3.5 py-3">
                             <p className="m-0 text-[10.5px] font-bold tracking-[0.06em] text-ink-muted uppercase">
@@ -184,7 +224,7 @@ export function BillingTab({ settings, loading, onSave, canUpdate }) {
                                 {previewNumber}
                             </p>
                             <p className="m-0 mt-1 text-[13px] leading-4 text-ink-muted">
-                                Format: prefix, year, then a zero-padded sequence.
+                                Format: prefix, year, then a running number. A customer's own invoice prefix is used instead when set.
                             </p>
                         </div>
                     </div>
