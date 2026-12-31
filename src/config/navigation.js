@@ -62,7 +62,6 @@ export const NAV_SECTIONS = [
                 label: "POD review",
                 icon: ClipboardCheck,
                 permission: "pods.view",
-                badge: 4,
                 description: "Verify proof of delivery documents.",
             },
             {
@@ -84,7 +83,6 @@ export const NAV_SECTIONS = [
                 label: "Billing",
                 icon: ReceiptText,
                 permission: "invoices.view",
-                badge: 6,
                 description: "Raise invoices and send them to customers.",
             },
             {
@@ -92,7 +90,6 @@ export const NAV_SECTIONS = [
                 label: "Invoices & payments",
                 icon: Wallet,
                 permission: "payments.view",
-                badge: 11,
                 description: "Record customer payments and outstanding dues.",
             },
             {

@@ -162,3 +162,20 @@ h2 {
         animation: none;
     }
 }
+
+/* Invoice page: Print / Save as PDF prints only the invoice. */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    .print-area,
+    .print-area * {
+        visibility: visible;
+    }
+    .print-area {
+        position: absolute;
+        inset: 0 0 auto 0;
+        border: 0;
+        box-shadow: none;
+    }
+}
